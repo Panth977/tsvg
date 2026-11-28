@@ -25,7 +25,8 @@
     "pack": "node cli/tsvg.mjs pack examples/demo/demo.tsvg -o dist/demo.tsvgz",
     "playground": "node playground/build.mjs",
     "docs": "node cli/tsvg.mjs serve .",
-    "build": "node scripts/build-dist.mjs"
+    "build": "node scripts/build-dist.mjs",
+    "try": "node scripts/build-dist.mjs && node scripts/try-dist.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.56.0"
