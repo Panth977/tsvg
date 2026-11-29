@@ -20,6 +20,7 @@ import '../core/source.dart';
 import 'audio_engine.dart';
 import 'media.dart';
 import 'painter.dart';
+import 'speech.dart';
 import 'video.dart';
 
 String _fmtT(double s) {
@@ -31,8 +32,9 @@ String _fmtT(double s) {
 /// Playback state of one document. Owns the clock (a [Ticker]) and the audio,
 /// so it can be shared by several [TsvgPlayer] widgets (e.g. a fullscreen route).
 class TsvgPlayerController extends ChangeNotifier {
-  TsvgPlayerController({Map<String, String>? options, this.enableAudio = true, this.enableVideo = true})
-      : _initialOptions = options;
+  TsvgPlayerController({Map<String, String>? options, this.enableAudio = true, this.enableVideo = true, TsvgSpeech? speech})
+      : _initialOptions = options,
+        _speech = speech;
 
   final Map<String, String>? _initialOptions;
 
@@ -41,6 +43,11 @@ class TsvgPlayerController extends ChangeNotifier {
 
   /// Set false to show `<video>` clips as their posters only (no platform players).
   final bool enableVideo;
+
+  /// Lines without a recorded clip are read by the device's voice (as the web player does with the
+  /// browser's); false = captions only for them.
+  bool deviceVoice = true;
+  TsvgSpeech? _speech;
 
   /// The document's `<video>` clips (null when it has none): overlays the player keeps in sync.
   TsvgVideoClips? videos;
@@ -164,10 +171,28 @@ class TsvgPlayerController extends ChangeNotifier {
     playing = false;
     _ticker?.stop();
     _audio?.stop();
+    _stopSpeech();
     notifyListeners();
   }
 
   void toggle() => playing ? pause() : play();
+
+  /// Lines with no clip whose start the playhead just crossed: the device voice reads them.
+  void _speakCrossed(double prev, double now) {
+    final d = doc;
+    if (!(enableAudio || _speech != null) || !deviceVoice || muted || d == null) return; // an injected speech engine works without audio (tests)
+    if (d.mixes[options['mix']]?['voice'] == 0) return;
+    for (final l in lines) {
+      if (l.clip != null || !(prev < l.start && l.start <= now) || l.speak.trim().isEmpty) continue;
+      final sp = _speech ??= TsvgDeviceSpeech();
+      unawaited(sp.speak(l.speak, lang: l.lang ?? options['lang'] ?? 'en', rate: rate, volume: volume).catchError((Object e) => debugPrint('tsvg speech: $e')));
+    }
+  }
+
+  void _stopSpeech() {
+    final sp = _speech;
+    if (sp != null) unawaited(sp.stop().catchError((Object e) => debugPrint('tsvg speech: $e')));
+  }
 
   /// Hard re-sync of every clip to the playhead (play, seek, option change).
   Future<void> _resyncAudio() async {
@@ -193,6 +218,7 @@ class TsvgPlayerController extends ChangeNotifier {
     final d = doc;
     if (d == null) return;
     t = to.clamp(0.0, duration).toDouble();
+    _stopSpeech();
     if (playing) unawaited(_resyncAudio());
     notifyListeners();
   }
@@ -209,6 +235,7 @@ class TsvgPlayerController extends ChangeNotifier {
     if (prev != t) {
       _audio?.update(t);
       _applyDuck();
+      _speakCrossed(prev, t);
     }
     if (t >= duration) {
       t = duration;

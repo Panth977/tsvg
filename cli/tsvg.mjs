@@ -12,10 +12,10 @@
 //   tsvg edit     <file.tsvg> [--port 4391]      visual editor: click, drag, edit attributes/props/strings, save
 //   tsvg validate <file.tsvg|.tsvg.zip>           static checks + dry run of every variant
 //   tsvg info     <file>                         duration, options, chapters, voices
-//   tsvg pack     <file.tsvg> [-o out.tsvg.zip] [--html [out.html]] [--no-preview]
+//   tsvg pack     <file.tsvg> [-o out.tsvg.zip] [--html [out.html]] [--no-preview] [--embed-voice]
 //                                                zip the document with its files (+ index.html preview); --html: one offline page
 //   tsvg unpack   <file.tsvg.zip> [-o dir]
-//   tsvg bake     <file.tsvg> [--tts gu=sarvam:shubh] [--only en,gu] [--force]
+//   tsvg bake     <file.tsvg> [--tts gu=sarvam:shubh | en=voca:M2] [--only en,gu] [--force]
 //                                                record every <say> line per language, write <voices>
 //   tsvg render   <file> -t 3.5 [-o frame.png] [--width 960] [--layout portrait] [--lang gu …]
 //   tsvg export   <file> [-o out.mp4] [--fps 30] [--width 1920] [--layout …] [--lang …] [--mix …] [--captions]
@@ -138,6 +138,16 @@ const cmds = {
     // smaller packages (default; --full keeps files as they are): font subsets, big pictures as WebP, duplicates once
     if (!flag('full')) mainXml = shrink(entries, doc, mainXml, src);
     entries[0].data = mainXml;
+    // --embed-voice: tiny-voca (the player's in-browser voice, ~32 MB) inside the package, so its lines can be voiced
+    // with nothing to download but the small Pyodide / onnxruntime loaders from jsdelivr
+    if (flag('embed-voice')) {
+      const ver = /@dixitram\/tsvg-voice@([\d.]+)\//.exec(readFileSync(join(ROOT, 'web/tsvg-player.js'), 'utf8'))[1];
+      const base = `https://cdn.jsdelivr.net/npm/@dixitram/tsvg-voice@${ver}/`;
+      const ixJs = await cdnGet(base + 'voice.js'); const ix = JSON.parse(/=\s*(\{[\s\S]*\});?\s*$/.exec(ixJs.toString('utf8'))[1]);
+      entries.push({ path: 'voice/tiny-voca/voice.js', data: ixJs });
+      for (const pt of ix.parts) entries.push({ path: `voice/tiny-voca/parts/${pt.n}.js`, data: await cdnGet(base + `parts/${pt.n}.js`) });
+      console.log(`embed-voice: tiny-voca ${ver} · ${ix.parts.length} parts · ${(ix.total / 1048576).toFixed(0)} MB`);
+    }
     const deflateRaw = (b) => new Uint8Array(deflateRawSync(b, { level: 9 }));
     // --html out.html: one self-contained page (player + package inline) that plays offline in any browser
     if (flag('html')) {
@@ -391,7 +401,7 @@ async function bake() {
   const docName = basename(src.path).replace(/\.tsvg$/, ''); // clips live in voice/<doc>/<lang>/ so many documents can share a folder
   const jobs = [];
   for (const l of langs) {
-    const [engine, voice] = ttsFor[l].split(':');
+    const [engine, voice0] = ttsFor[l].split(':'); const voice = voice0 || (engine === 'voca' ? 'M2' : engine === 'kokoro' ? 'af_heart' : 'shubh');
     for (const ln of TSVG.sayLines(doc, Object.assign(TSVG.defaults(doc), { lang: l }))) {
       const say = doc.says.find((s) => s.key === ln.key); if (say.raw['src.' + l]) continue; // hand-recorded clip wins
       const v = say.raw['voice.' + l] || say.raw.voice || voice;
@@ -419,7 +429,9 @@ async function bake() {
     const body = await res.json(); j.wav = join(tmp, j.lang + '-' + j.key + '.wav'); writeFileSync(j.wav, Buffer.from(body.audios.join(''), 'base64'));
     process.stdout.write('.');
   }
-  for (const j of jobs.filter((x) => !['kokoro', 'sarvam'].includes(x.engine))) die('unknown TTS engine ' + j.engine + ' (kokoro | sarvam)');
+  const voc = jobs.filter((j) => j.engine === 'voca');
+  if (voc.length) { const wavs = await vocaSpeak(voc); voc.forEach((j, i) => { j.wav = join(tmp, 'voca-' + i + '.wav'); writeFileSync(j.wav, wavs[i]); }); }
+  for (const j of jobs.filter((x) => !['kokoro', 'sarvam', 'voca'].includes(x.engine))) die('unknown TTS engine ' + j.engine + ' (kokoro | sarvam | voca)');
   for (const j of jobs) {
     const out = join(src.dir, j.path); mkdirSync(dirname(out), { recursive: true });
     ff(['-i', j.wav, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-ac', '1', '-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', out]);
@@ -463,6 +475,36 @@ function ff(args) { const r = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', .
 function probeDur(f) { return +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout.trim(); }
 
 // ───────── headless Chrome harness (render, export, test) ─────────
+// tiny-voca (voca:<voice>): the player's own in-browser engine, run in Chrome, so a clip baked here sounds and hashes
+// exactly like one the player makes. Its files come from jsdelivr once and are cached in ~/.cache/tsvg/cdn/.
+async function cdnGet(u) {
+  const cache = join(process.env.HOME, '.cache/tsvg/cdn'); mkdirSync(cache, { recursive: true });
+  const f = join(cache, u.replace(/^https:\/\//, '').replace(/[^\w.-]+/g, '_'));
+  if (!existsSync(f)) { const r = await fetch(u); if (!r.ok) die(u + ': HTTP ' + r.status); writeFileSync(f, Buffer.from(await r.arrayBuffer())); }
+  return readFileSync(f);
+}
+async function vocaSpeak(jobs) {
+  const { b, page } = await browser(null);
+  const cache = join(process.env.HOME, '.cache/tsvg/cdn'); mkdirSync(cache, { recursive: true });
+  await page.route('https://cdn.jsdelivr.net/**', async (route) => {
+    const u = route.request().url(); const f = join(cache, u.replace(/^https:\/\//, '').replace(/[^\w.-]+/g, '_'));
+    if (!existsSync(f)) { const r = await fetch(u); if (!r.ok) return route.fulfill({ status: r.status }); writeFileSync(f, Buffer.from(await r.arrayBuffer())); }
+    route.fulfill({ body: readFileSync(f), headers: { 'access-control-allow-origin': '*', 'content-type': /\.wasm$/.test(u) ? 'application/wasm' : /\.m?js$|\/\+esm$/.test(u) ? 'text/javascript' : 'application/octet-stream' } });
+  });
+  await page.addScriptTag({ url: 'http://tsvg.local/__web/tsvg-player.js' });
+  process.stdout.write('voca: loading tiny-voca… ');
+  const err = await page.evaluate(async () => { try { window.__voca = await TSVGPlayer.voiceEngines.voca.load(() => {}); return null; } catch (e) { return String(e && e.stack || e); } });
+  if (err) { await b.close(); die('voca: ' + err.split('\n')[0]); }
+  const out = [];
+  for (const j of jobs) {
+    const b64 = await page.evaluate(async ([text, voice]) => {
+      const r = await window.__voca(text, voice); const buf = new Uint8Array(await TSVGPlayer.wavBlob(r.samples, r.rate).arrayBuffer());
+      let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s);
+    }, [j.text, j.voice]);
+    out.push(Buffer.from(b64, 'base64')); process.stdout.write('.');
+  }
+  await b.close(); return out;
+}
 async function browser(src) {
   let chromium; try { ({ chromium } = await import('playwright-core')); } catch { die('npm install (playwright-core) first'); }
   const exe = process.env.TSVG_CHROME;

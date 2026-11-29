@@ -188,7 +188,7 @@
         for (const [p, u] of Object.entries(f.files)) if (!this.files[p]) this.files[p] = reg[u] && reg[u].b64 ? blobOf(reg[u]) : u;
         xml = f.xml;
       }
-      const doc = TSVG.parse(xml);
+      const doc = TSVG.parse(xml); this.xml = xml; // the flattened document (saveWithVoice writes it back)
       this.doc = doc; this.opts = Object.assign(TSVG.defaults(doc), this.keepOpts(doc));
       for (const [id, a] of Object.entries(doc.assets)) {
         if (a.type === 'video') { // a <video> clip: an element the frame drives (seek when paused, play in sync when playing)
@@ -237,6 +237,8 @@
       for (const u of Object.values(this.files)) if (String(u).startsWith('blob:')) URL.revokeObjectURL(u);
       this.files = {}; this.images = {}; this.loadedFonts = new Set(); for (const v of this.videos || []) { v.el.pause(); v.el.removeAttribute('src'); } this.videos = []; if (this.clipEls) { for (const ce of this.clipEls.values()) ce.el.pause(); this.clipEls.clear(); }
       for (const [path, data] of files) if (path !== root.TSVGZip.MAIN) this.files[path] = URL.createObjectURL(new Blob([data], { type: mimeOf(path) }));
+      const EV = 'voice/tiny-voca/'; // tsvg pack --embed-voice: tiny-voca's files inside the package
+      if (this.files[EV + 'voice.js']) { Player.embeddedVoice = {}; for (const p of Object.keys(this.files)) if (p.startsWith(EV)) Player.embeddedVoice[p.slice(EV.length)] = this.files[p]; }
       return this.load(root.TSVGZip.text(files.get(root.TSVGZip.MAIN)));
     }
     async open(url) {
@@ -334,7 +336,7 @@
       const made = this.lines.length && this.lines.every((l) => l.clip);
       if (this._dl == null) { this._dl = 0; canDownload().then((ok) => { this._dl = ok; this.renderMenu(); }); } // Kokoro only where it can download
       const choices = Object.entries(VOICE_ENGINES).filter(([id]) => id !== 'kokoro' || this._dl === true).map(([id, e]) => ({ id: 'gen:' + id, label: (made && this.genEngine === id ? 'Made with ' : 'Generate with ') + e.label }))
-        .concat(vs.slice(0, 12).map((v) => ({ id: v.voiceURI, label: 'Browser: ' + v.name })), made ? [] : [{ id: 'off', label: 'Captions only (no voice)' }]);
+        .concat(vs.slice(0, 12).map((v) => ({ id: v.voiceURI, label: 'Browser: ' + v.name })), made ? [] : [{ id: 'off', label: 'Captions only (no voice)' }], made && this.genEngine ? [{ id: 'save', label: 'Save video with this voice (.tsvg.zip)' }] : []);
       const cur = g ? g.msg : made ? (this.genEngine ? VOICE_ENGINES[this.genEngine].label.split(' ')[0] : 'Recorded') : this.ttsVoice === 'off' ? 'Captions only' : (vs.find((v) => v.voiceURI === this.ttsVoice) || vs[0] || { name: 'None' }).name;
       const note = g ? g.msg : this.genErr ? this.genErr : made ? 'Every line has a voice clip.' : vs.length ? 'Lines without a clip are read by your browser\'s voice. Generate makes natural voice clips in this browser (nothing is uploaded).' : 'Your browser has no voice for this language. Generate makes voice clips in this browser (nothing is uploaded).';
       return { id: '__voice', label: 'Voice', cur, note, choices, val: made && this.genEngine ? 'gen:' + this.genEngine : this.ttsVoice || (vs[0] && vs[0].voiceURI) };
@@ -383,12 +385,34 @@
         this.renderMenu(); throw e;
       }
     }
+    // the video as a .tsvg.zip with the voice clips made in this browser: main.tsvg gets a <voices> block (as tsvg bake
+    // writes it) and every file it uses rides along. Returns the bytes; downloads them unless download === false.
+    async saveWithVoice({ download = true, name } = {}) {
+      const vs = Object.entries(this.doc.voices).sort();
+      const block = '<voices>\n' + vs.map(([k, v]) => { const i = k.lastIndexOf('|'); return `    <voice say="${esc(k.slice(0, i))}" lang="${esc(k.slice(i + 1))}" src="${esc(v.src)}" dur="${(+v.dur).toFixed(2)}" hash="${esc(v.hash || '')}" engine="${esc(v.engine || '')}"/>`; }).join('\n') + '\n  </voices>';
+      let xml = this.xml.replace(/<voices\b[\s\S]*?<\/voices>|<voices\s*\/>/, () => block);
+      if (xml === this.xml && !/<voices\b/.test(xml)) xml = xml.replace(/\n?<\/tsvg>\s*$/, () => '\n  ' + block + '\n</tsvg>\n');
+      const paths = new Set(Object.keys(this.files).filter((p) => p !== 'index.html' && !p.startsWith('voice/tiny-voca/'))); // the old index.html would play the voiceless copy; an embedded voice is done once every line has a clip
+      for (const m of xml.matchAll(/\b(?:src|poster)="([^"]+)"/g)) if (!/^(?:[a-z][\w+.-]*:|#|\/\/)/i.test(m[1]) && !m[1].includes('..')) paths.add(m[1]);
+      const entries = [{ path: root.TSVGZip.MAIN, data: xml }];
+      await Promise.all([...paths].map(async (p) => {
+        const u = this.files[p] || new URL(p, this.base || location.href).href;
+        try { const r = await fetch(u); if (r.ok) entries.push({ path: p, data: new Uint8Array(await r.arrayBuffer()) }); } catch (e) { /* a file this page can't reach: left out */ }
+      }));
+      const bytes = root.TSVGZip.write(entries);
+      if (download && typeof document !== 'undefined') {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+        a.download = name || ((this.doc.title || 'video').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'video') + '.tsvg.zip';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+      return bytes;
+    }
     // first play of a video with lines that have no clip: a centred card to pick the voice before it starts
     voicePrompt() {
       // tiny-voca is the one engine that runs everywhere (claude.ai artifacts too); Kokoro stays in the Voice menu where it can download
       const captions = () => { this.ttsVoice = 'off'; this.toast(); this.play(); };
       this.toast('This video has narration. Pick a voice:', [
-        ['go', 'Voice · tiny-voca (~32 MB, once)', () => this.makeVoice('voca')],
+        ['go', Player.embeddedVoice ? 'Voice · tiny-voca (in this video)' : 'Voice · tiny-voca (~32 MB, once)', () => this.makeVoice('voca')],
         ['', 'Captions only', captions],
       ], 0, captions);
     }
@@ -542,7 +566,7 @@
       if (g === '__layout') { this.layoutPref = c; this.zoom = 1; this.panX = this.panY = 0; }
       else if (g === '__rate') { this.setRate(+c); }
       else if (g === '__cc') { this.cc = c === 'on'; }
-      else if (g === '__voice') { if (c.startsWith('gen:')) { this.generateVoices(c.slice(4)).catch(() => {}); return; } this.ttsVoice = c; }
+      else if (g === '__voice') { if (c.startsWith('gen:')) { this.generateVoices(c.slice(4)).catch(() => {}); return; } if (c === 'save') { this.saveWithVoice().catch((e) => this.toast('Save: ' + (e && e.message || e), [], 4000)); return; } this.ttsVoice = c; }
       else if (g === '__chapter') { const ch = this.tl.chapters[+c]; if (ch) this.seek(ch.t); }
       else { this.opts[g] = c; this.t = Math.min(this.t, this.tl.duration); this.buildTicks(); this.syncLines(); if (g === 'mix') this.applyMix(); if (this.playing) this.ensureAudio().then(() => this.syncAudio(true)); }
       if (this.onOptions) this.onOptions(this.opts);
@@ -658,10 +682,11 @@
   }
   function mimeOf(p) {
     const e = (p.split('.').pop() || '').toLowerCase();
-    return { ogg: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }[e] || 'application/octet-stream';
+    return { ogg: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', js: 'text/javascript' }[e] || 'application/octet-stream';
   }
   Player.speakers = {}; Player.clipDur = {}; // per page: engines load once, clips are reused across documents
   // in-browser TTS engines, loaded on demand from jsdelivr (Kokoro: same model, voice and hash as `tsvg bake`)
+  const KOKORO_ESM = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'; // a variable: JSR refuses literal https: imports, this one resolves at run time
   const VOICE_CDN = 'https://cdn.jsdelivr.net/npm/@dixitram/tsvg-voice@0.1.0/', ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/', PYODIDE = 'https://cdn.jsdelivr.net/npm/pyodide@0.26.4/';
   // can this page download (models fetched at run time)? claude.ai artifacts refuse every fetch
   let dlProbe = null;
@@ -669,12 +694,14 @@
   const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = () => { el.remove(); ok(); }; el.onerror = () => no(new Error('Failed to fetch ' + src)); document.head.appendChild(el); });
   // a voice package (scripts/build-voice.mjs): voice.js + parts/<n>.js carry gzipped files as base64; returns { key → bytes }.
   // Each part is decoded the moment it arrives and its text dropped (holding all the base64 at once crashed artifact frames).
+  // base: the package URL (…/tsvg-voice@x/), or a function path → URL (a pack that carries it: tsvg pack --embed-voice)
   async function packedFiles(base, onProgress) {
-    if (!root.TSVG_VOICE) await loadScript(base + 'voice.js');
+    const urlOf = (p) => (typeof base === 'function' ? base(p) : base + p);
+    if (!root.TSVG_VOICE) await loadScript(urlOf('voice.js'));
     const ix = root.TSVG_VOICE, all = new Uint8Array(ix.total); let at = 0, done = 0;
     const dec = Uint8Array.fromBase64 ? (b) => Uint8Array.fromBase64(b) : (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u; };
     root.TSVG_VOICE_PART = (n, b64) => { const u = dec(b64); all.set(u, at); at += u.length; };
-    for (const p of ix.parts) { onProgress(done, ix.total); await loadScript(base + 'parts/' + p.n + '.js'); done += p.bytes; }
+    for (const p of ix.parts) { onProgress(done, ix.total); await loadScript(urlOf('parts/' + p.n + '.js')); done += p.bytes; }
     onProgress(ix.total, ix.total); delete root.TSVG_VOICE_PART;
     const reg = {};
     await Promise.all(ix.entries.map(async (e) => { reg[e.key] = new Uint8Array(await new Response(new Blob([all.subarray(e.at, e.at + e.gz)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }));
@@ -683,7 +710,7 @@
   const VOICE_ENGINES = {
     kokoro: { label: 'Kokoro (best, ~90 MB once)', voice: 'af_heart', async load(onProgress) {
       // ponytail: always WASM q8 (~90 MB, the size the button promises); WebGPU wants fp32 (~310 MB) and fails where navigator.gpu has no adapter
-      const { KokoroTTS } = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'), files = {};
+      const { KokoroTTS } = await import(KOKORO_ESM), files = {};
       const t = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm', progress_callback: (e) => {
         if (e.status !== 'progress' || !e.total || !onProgress) return; files[e.file] = [e.loaded, e.total];
         const v = Object.values(files); onProgress(v.reduce((a, f) => a + f[0], 0), v.reduce((a, f) => a + f[1], 0));
@@ -693,7 +720,8 @@
     voca: { label: 'tiny-voca (quick, ~32 MB once)', voice: 'M2', async load(onProgress) {
       // @dixitram/tsvg-voice (scripts/build-voice.mjs): tiny-voca + its dizione phonemizer on Pyodide + numpy + onnxruntime,
       // all as scripts, so it runs in claude.ai artifacts too. Pyodide and onnxruntime fetch their files; we answer from memory.
-      const reg = await packedFiles(root.TSVG_VOICE_BASE || VOICE_CDN, onProgress);
+      const emb = Player.embeddedVoice; // the open .tsvg.zip carries the voice (voice/tiny-voca/): nothing to download
+      const reg = await packedFiles(emb ? (p) => emb[p] : root.TSVG_VOICE_BASE || VOICE_CDN, onProgress);
       const f0 = root.fetch;
       root.fetch = (u, o) => { const k = String((u && u.url) || u), b = reg[k]; return b ? Promise.resolve(new Response(b, { headers: { 'content-type': /\.wasm$/.test(k) ? 'application/wasm' : 'application/octet-stream' } })) : f0(u, o); };
       let py, session;
@@ -729,7 +757,8 @@ tsvg_phonemize("Warm up.")`);
         const parts = text.split(/(?<=[,;:])\s+/).length > 1 ? text.split(/(?<=[,;:])\s+/) : [text.slice(0, text.length >> 1), text.slice(text.length >> 1)];
         for (const t of parts) pieces(/[.!?,;:]$/.test(t.trim()) ? t : t + '.', outp);
       };
-      const run = async (p) => (await session.run({ tokens: ints(p.ids), stress: ints(p.stress), voice: new T('int64', BigInt64Array.from([BigInt(voice)]), [1]), speed: one(1), pitch_shift: one(0), pitch_range: one(1) }));
+      const vix = (name) => (name && cfg.voices.indexOf(name) >= 0 ? cfg.voices.indexOf(name) : voice); // tiny-voca voices: cfg.voices (M2 default)
+      const run = async (p, v = voice) => (await session.run({ tokens: ints(p.ids), stress: ints(p.stress), voice: new T('int64', BigInt64Array.from([BigInt(v)]), [1]), speed: one(1), pitch_shift: one(0), pitch_range: one(1) }));
       const SP = cfg.vocab['<sp>'], HOP = cfg.hop || 256;
       // one sentence given as caption chunks: voice it whole, cut the audio where each chunk's tokens end (durations: frames per token)
       const joined = async (texts) => {
@@ -748,10 +777,10 @@ tsvg_phonemize("Warm up.")`);
         const g = peak > 0.99 ? 0.99 / peak : 1;
         return ends.map((e, k) => { const a = audio.slice(k ? at(ends[k - 1]) : 0, k === ends.length - 1 ? audio.length : at(e)); if (g !== 1) for (let q = 0; q < a.length; q++) a[q] *= g; return { samples: a, rate: 24000 }; });
       };
-      const speak = async (text) => {
-        const ps = [], chunks = [];
+      const speak = async (text, voiceName) => {
+        const ps = [], chunks = [], v = vix(voiceName);
         for (const sn of text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+(?=["'(\[]?[A-Z0-9])/)) pieces(/[.!?…,;:]["')\]]?$/.test(sn) ? sn : sn + '.', ps); // the model wants a closing mark
-        for (const p of ps) chunks.push((await run(p)).audio.data);
+        for (const p of ps) chunks.push((await run(p, v)).audio.data);
         const n = chunks.reduce((a, c) => a + c.length, 0), out = new Float32Array(n); let o = 0, peak = 0;
         for (const c of chunks) { out.set(c, o); o += c.length; }
         for (let k = 0; k < n; k++) peak = Math.max(peak, Math.abs(out[k]));
@@ -769,7 +798,31 @@ tsvg_phonemize("Warm up.")`);
     for (let i = 0; i < samples.length; i++) b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 0x7fff, true);
     return new Blob([b], { type: 'audio/wav' });
   }
-  async function sha1(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join(''); }
-  Player.voiceEngines = VOICE_ENGINES;
+  // clip hashes (same as tsvg bake); crypto.subtle only exists on secure pages, so plain http falls back to sha1Js
+  async function sha1(t) {
+    const bytes = new TextEncoder().encode(t);
+    const h = root.crypto && crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-1', bytes)) : sha1Js(bytes);
+    return [...h].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function sha1Js(m) {
+    const n = (((m.length + 8) >> 6) + 1) * 16, w = new Uint32Array(n);
+    for (let i = 0; i < m.length; i++) w[i >> 2] |= m[i] << (24 - (i % 4) * 8);
+    w[m.length >> 2] |= 0x80 << (24 - (m.length % 4) * 8); w[n - 1] = m.length * 8;
+    let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476, e = 0xc3d2e1f0; const x = new Uint32Array(80);
+    const rol = (v, s) => (v << s) | (v >>> (32 - s));
+    for (let o = 0; o < n; o += 16) {
+      for (let i = 0; i < 80; i++) x[i] = i < 16 ? w[o + i] : rol(x[i - 3] ^ x[i - 8] ^ x[i - 14] ^ x[i - 16], 1);
+      let A = a, B = b, C = c, D = d, E = e;
+      for (let i = 0; i < 80; i++) {
+        const f = i < 20 ? (B & C) | (~B & D) : i < 40 ? B ^ C ^ D : i < 60 ? (B & C) | (B & D) | (C & D) : B ^ C ^ D;
+        const k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+        const t = (rol(A, 5) + f + E + k + x[i]) >>> 0; E = D; D = C; C = rol(B, 30) >>> 0; B = A; A = t;
+      }
+      a = (a + A) >>> 0; b = (b + B) >>> 0; c = (c + C) >>> 0; d = (d + D) >>> 0; e = (e + E) >>> 0;
+    }
+    const out = new Uint8Array(20); [a, b, c, d, e].forEach((v, i) => { out[i * 4] = v >>> 24; out[i * 4 + 1] = (v >>> 16) & 255; out[i * 4 + 2] = (v >>> 8) & 255; out[i * 4 + 3] = v & 255; });
+    return out;
+  }
+  Player.voiceEngines = VOICE_ENGINES; Player.wavBlob = wavBlob; Player.sha1 = sha1; // tsvg bake --tts en=voca runs the same engine in Chrome
   root.TSVGPlayer = Player;
 })(typeof window !== "undefined" ? window : globalThis);

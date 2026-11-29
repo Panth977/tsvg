@@ -1,11 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 - Packages are now named `.tsvg.zip` (was `.tsvgz`), so every OS opens them as a zip. Same bytes: old `.tsvgz` files still open everywhere, because readers sniff the zip signature, not the name.
 - Claude Code plugin + marketplace (`/plugin install tsvg --marketplace Panth977/tsvg`), skills `tsvg`, `tech-explainer`, `codebase-explainer` (PR #1, DixitRam).
 - `tsvg:tech` library and the `tech-explainer` / `codebase-explainer` styles (62 styles).
 - Engine: a library's functions are callable in expressions (`=tx:on(a, b)`); per-word `fill` on split text (web + Flutter).
 - Player: Voice menu and first-play voice picker. Lines without clips can be voiced in the browser with Kokoro or tiny-voca, or read by a browser voice.
+- tiny-voca everywhere: `tsvg bake --tts en=voca[:M2]` (and `tts="voca:M2"` on a choice) bakes clips with the player's own in-browser engine, run in Chrome; same hashes as the player.
+- Player: *Save video with this voice* (Voice menu) downloads a `.tsvg.zip` with the clips made in the browser; `player.saveWithVoice()` returns the bytes.
+- `tsvg pack --embed-voice`: tiny-voca's data inside the package (`voice/tiny-voca/`, ~32 MB); the player uses it instead of downloading.
+- Player: clip hashes work on plain-http pages too (SHA-1 fallback when `crypto.subtle` is missing).
+- Flutter: lines without a clip are read by the device voice (flutter_tts); `controller.deviceVoice = false` turns it off.
 - `dist/` builds the npm package for claude.ai artifacts (`tsvg.js`, `tsvg-libs.js`) and a claude.ai skill zip.
 
 ## 0.10.0

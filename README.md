@@ -170,10 +170,10 @@ Install or load from a CDN ([JSR: @panth977/tsvg](https://jsr.io/@panth977/tsvg)
 
 ```ts
 import { TSVGPlayer, TSVG, TSVGZip } from "jsr:@panth977/tsvg";            // Deno / bundlers (npx jsr add @panth977/tsvg)
-import { TSVGPlayer } from "https://esm.sh/jsr/@panth977/tsvg@0.10.0";     // any browser, no build
+import { TSVGPlayer } from "https://esm.sh/jsr/@panth977/tsvg@0.11.0";     // any browser, no build
 ```
 ```html
-<script src="https://esm.sh/jsr/@panth977/tsvg@0.10.0/dist/tsvg.js?raw"></script>  <!-- classic script: window.TSVG, TSVGZip, TSVGPlayer -->
+<script src="https://esm.sh/jsr/@panth977/tsvg@0.11.0/dist/tsvg.js?raw"></script>  <!-- classic script: window.TSVG, TSVGZip, TSVGPlayer -->
 <!-- or from npm (jsdelivr; works inside claude.ai artifacts, + tsvg-libs.js bundles the built-in libraries):
      <script src="https://cdn.jsdelivr.net/npm/@dixitram/tsvg@0.10.1/tsvg.js"></script>
      <script src="https://cdn.jsdelivr.net/npm/@dixitram/tsvg@0.10.1/tsvg-libs.js"></script>
@@ -355,7 +355,15 @@ Tooling skills (no video of their own): `captions-overlay`, `cut-the-curve`, `ed
 - `kokoro:<voice>`: local, open source ([kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)). Set `TSVG_PYTHON` to a Python with `kokoro-onnx` + `soundfile`, and `TSVG_KOKORO_DIR` to the model files.
 - `sarvam:<speaker>` or `sarvam:<model>@<speaker>`: [Sarvam AI](https://www.sarvam.ai) for Indian languages. Needs `SARVAM_API_KEY`.
 
-Choose per language with `tts="…"` on the `<choice>` or `--tts gu=sarvam:shubh`.
+- `voca:<voice>` (default `M2`): [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), the player's own in-browser voice, run in Chrome by the CLI. Nothing to install besides Chrome and `ffmpeg`; its files (~32 MB) download once into `~/.cache/tsvg/cdn/`. A clip baked here has the same hash as one a viewer makes in the player.
+
+Choose per language with `tts="…"` on the `<choice>` or `--tts gu=sarvam:shubh` / `--tts en=voca`.
+
+Without baked clips, viewers still get a voice:
+
+- **Web player**: the Voice menu (mic button) makes clips in the browser with tiny-voca or Kokoro, or reads lines with a browser voice. *Save video with this voice* then downloads a `.tsvg.zip` that carries those clips (WAV), so the next viewer needs nothing.
+- **`tsvg pack x.tsvg --embed-voice`**: tiny-voca's data (~32 MB) rides inside the package (`voice/tiny-voca/`), so the player voices it without downloading the model; only the small Pyodide / onnxruntime loaders still come from jsdelivr. Big: over TaskManager's 25 MB upload limit.
+- **Flutter**: lines without a clip are read by the device's voice (flutter_tts); `controller.deviceVoice = false` for captions only.
 
 ## Status
 

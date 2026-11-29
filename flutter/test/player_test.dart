@@ -303,6 +303,35 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('lines without a clip are read by the device voice when the playhead reaches them', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('tsvg-speech');
+    final f = File('${dir.path}/s.tsvg')
+      ..writeAsStringSync('<tsvg version="0.1"><layouts><layout id="l" w="320" h="180"/></layouts><timeline>'
+          '<scene id="a" dur="2"><say at="0.2" text="First line."/></scene><scene id="b" dur="2"><say at="0.5" text="Second line."/></scene>'
+          '</timeline></tsvg>');
+    final sp = _FakeSpeech();
+    final c = TsvgPlayerController(enableAudio: false, enableVideo: false, speech: sp);
+    await tester.runAsync(() async => c.load(await openTsvgFile(f.path)));
+    await tester.pumpWidget(MaterialApp(home: SizedBox(width: 320, height: 180, child: TsvgPlayer(controller: c, controls: false))));
+    await c.play();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(sp.said, ['en:First line.', 'en:Second line.']);
+    c.pause();
+    expect(sp.stops, greaterThan(0));
+    c.deviceVoice = false;
+    c.seek(0);
+    await c.play();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(sp.said.length, 2); // captions only
+    c.pause();
+    c.dispose();
+    dir.deleteSync(recursive: true);
+  });
+
   testWidgets('auto layout picks the closest aspect ratio', (tester) async {
     final c = TsvgPlayerController(enableAudio: false);
     await tester.runAsync(() async => c.load(await openTsvgFile(demo)));
@@ -310,4 +339,13 @@ void main() {
     expect(c.layoutFor(const Size(800, 400)).id, 'landscape');
     c.dispose();
   });
+}
+
+class _FakeSpeech implements TsvgSpeech {
+  final said = <String>[];
+  var stops = 0;
+  @override
+  Future<void> speak(String text, {required String lang, double rate = 1, double volume = 1}) async => said.add('$lang:$text');
+  @override
+  Future<void> stop() async => stops++;
 }
