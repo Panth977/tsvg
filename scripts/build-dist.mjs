@@ -78,6 +78,9 @@ const lib = (n) => execFileSync('node', [root + 'cli/tsvg.mjs', 'lib', n], { enc
 put('references/libs.md', '# Built-in libraries (all bundled in tsvg-libs.js)\n\n' + ['tech', 'icons', 'report', 'explainer', 'charts', 'fx'].map((n) => '## tsvg:' + n + '\n\n```\n' + lib(n).trim() + '\n```\n').join('\n'));
 const safe = (x) => x.replace(/<\?xml[^>]*>\s*/, '').replace(/\s*<voices>[\s\S]*?<\/voices>/, '').replace(/src="images\/logos\/(\w)\w*\.png"/g, (m, c) => `glyph="${c.toUpperCase()}"`);
 for (const n of ['tech-explainer', 'codebase-explainer']) put(`examples/${n}.tsvg`, safe(rd(`examples/styles/${n}.tsvg`)));
+// the style guide + every catalog style as reference (they load files an artifact can't; the guide says so)
+put('references/styles.md', rd('skills/tsvg/references/styles.md').replaceAll('`examples/styles/<id>.tsvg`; in the CLI `tsvg new <dir> --style <id>`', '`styles/<id>.tsvg`').replaceAll('Read their example documents', 'Read their `styles/<id>.tsvg`'));
+for (const st of JSON.parse(rd('examples/styles/catalog.json'))) put(`styles/${st.id}.tsvg`, rd(`examples/styles/${st.id}.tsvg`).replace(/\s*<voices>[\s\S]*?<\/voices>/, ''));
 for (const n of ['tech-explainer', 'codebase-explainer']) execFileSync('node', [sk + 'scripts/check.mjs', sk + `examples/${n}.tsvg`], { stdio: 'inherit' });
 execFileSync('zip', ['-qr', '../tsvg-video.zip', 'tsvg-video'], { cwd: root + 'dist/skill' });
 console.log('dist/tsvg-video.zip (claude.ai skill)', (statSync(root + 'dist/tsvg-video.zip').size / 1024).toFixed(0) + ' KB');

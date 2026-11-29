@@ -1,6 +1,6 @@
 ---
 name: tsvg
-description: Make a video as a TSVG document (.tsvg XML, packed as .tsvgz) that a player draws live, with no rendering to mp4 and no encoding. Use when the user asks for a TSVG, a .tsvg/.tsvgz file, or a lightweight narrated video, explainer, report, demo or animation that should play directly instead of being rendered; also when editing or fixing an existing .tsvg file. First asks which style to use (tech explainer, codebase explainer, or another the user names), then builds it with tsvg new → edit the XML → tsvg check → tsvg make.
+description: Make a video as a TSVG document (.tsvg XML, packed as .tsvgz) that a player draws live, with no rendering to mp4 and no encoding. Use when the user asks for a TSVG, a .tsvg/.tsvgz file, or a lightweight narrated video, explainer, report, demo or animation that should play directly instead of being rendered; also when editing or fixing an existing .tsvg file. First picks the style that fits the content (tech explainer, codebase explainer, one of 62 catalog styles such as whiteboard, documentary, infographic or news, or an original look researched online), then builds it with tsvg new → edit the XML → tsvg check → tsvg make.
 ---
 
 # TSVG: videos without rendering
@@ -28,9 +28,10 @@ Every new video starts by asking the user **which style** it should be in. Ask o
 
 1. **Tech explainer** — a calm "why / how does X work" video for anyone (YouTube 16:9, Reels / Shorts 9:16, LinkedIn 1:1 from one file): cream paper, real logos in tiles, isometric props, green word-by-word captions. → Read `../tech-explainer/SKILL.md` (next to this skill) and follow it.
 2. **Codebase explainer** — how a feature in a codebase really works, for its dev team: `file:line` facts, real UI screenshots, the rows each step writes, an honest "In short" / checked-and-open ending; warm paper with one blue focus, or editor-dark. → Read `../codebase-explainer/SKILL.md` and follow it.
-3. **Other** (the user types it) — a style template from `$TSVG styles` (whiteboard, data story, product tour, terminal demo, news bulletin…), the task report (`$TSVG new` with no style), or their own description. → Pick the closest template, read its `examples/styles/<id>.tsvg`, start from it with `$TSVG new <dir> --style <id>`, and follow the rest of this skill.
+3. **A style that fits this content** — not every explanation suits options 1–2. Read `references/styles.md`: its "pick by content" table maps the topic (maths, history, data, a product, a lesson, news, a comparison, a summary, a social clip…) to the matching styles among 62 (whiteboard, documentary, chalkboard, infographic, news bulletin, comic, kinetic type…). Offer the 1–2 best matches by name with a few words each. → Read the chosen `examples/styles/<id>.tsvg`, start from it with `$TSVG new <dir> --style <id>`, and follow the rest of this skill.
+4. **Your own look** (the user types it: a reference like "a Kurzgesagt-style video", a mood, their brand) — research the look online and design an original style for this video, as `references/styles.md` §3 describes (style card first, no copied characters or logos).
 
-Skip the question only when the request already settles it: "explain how our login works in a video" → codebase explainer; "a reel / short about why X…" → tech explainer; a named style or an existing `.tsvg` to edit → that. Whatever the style, the result is a TSVG document made with this framework (`tsvg new → edit → check → make`), never a rendered mp4 or an HTML page unless the user asks for one.
+Skip the question only when the request already settles it: "explain how our login works in a video" → codebase explainer; "a reel / short about why X…" → tech explainer; a named style, a described look or an existing `.tsvg` to edit → that. When the user just wants the video, pick the best fit from `references/styles.md` yourself and say which in one line. Whatever the style, the result is a TSVG document made with this framework (`tsvg new → edit → check → make`), never a rendered mp4 or an HTML page unless the user asks for one.
 
 ## Workflow
 

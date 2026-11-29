@@ -5,15 +5,16 @@ description: Make a narrated video that plays right inside the chat as an artifa
 
 # TSVG video in an artifact
 
-The video is one TSVG XML document inside a small HTML artifact. The artifact loads the TSVG player from jsdelivr (the only kind of script an artifact may load), and the player draws the video live: timeline, chapters, captions, speed, fullscreen, and the narration spoken by the browser's voice. **Never make an mp4 and never try to render frames.** The artifact is the deliverable.
+The video is one TSVG XML document inside a small HTML artifact. The artifact loads the TSVG player from jsdelivr (the only kind of script an artifact may load), and the player draws the video live: timeline, chapters, captions, speed, fullscreen. On first play it offers the viewer a narration voice (tiny-voca, generated in their browser) or captions only. **Never make an mp4 and never try to render frames.** The artifact is the deliverable.
 
 ## Workflow
 
 1. **Read the source** (the uploaded document, the notes, the topic). Pull out the one question the video answers and the 5–12 facts that answer it. Use the document's own numbers and words; leave out anything you are not sure of.
-2. **Pick the style** (don't ask unless the user seems to care):
-   - **Tech explainer** (default for documents, topics, "how / why does X work"): cream paper, outlined icon tiles, boxed labels, isometric props, green word-by-word captions; plays 16:9, 9:16 and 1:1 from one document. Read `references/story.md`, then `references/scenes.md`; start from `examples/tech-explainer.tsvg`.
+2. **Pick the style that fits the content** (pick it yourself and say which in one line; ask only if the user seems to care). Don't force every topic into one look:
+   - **Tech explainer** ("how / why does X work", a technology explained for anyone): cream paper, outlined icon tiles, boxed labels, isometric props, green word-by-word captions; 16:9, 9:16 and 1:1 from one document. Read `references/story.md`, then `references/scenes.md`; start from `examples/tech-explainer.tsvg`.
    - **Codebase explainer** (how a feature in code works, for its developers): read `references/codebase-scenes.md`; start from `examples/codebase-explainer.tsvg`.
-   - **Report** (a plain summary: title, lists, stats, comparisons): start from `examples/report.tsvg` (the `tsvg:report` library).
+   - **Anything else** (maths, history, data, a lesson, news, a comparison, a book or report summary, a product, a social clip…): read `references/styles.md`. Its "pick by content" table maps the topic to 62 catalog styles (whiteboard, chalkboard, documentary, infographic, timeline, news bulletin, comic, kinetic type…); read the chosen `styles/<id>.tsvg` and build on its structure and look. These templates load fonts, pictures and sounds from files, which an artifact can't: keep their layout, motion and colours, but use only the bundled fonts, `icon=`/drawn shapes, and no audio files.
+   - **A look the user names** ("like a Kurzgesagt video", "Apple keynote", "90s VHS", their brand) or one nothing above fits: search the web for that look and design an original style for this video, as `references/styles.md` §3 describes (style card first; never copy characters, logos or brand assets).
    Every component and prop: `references/libs.md`. Full language: `references/tsvg.md`.
 3. **Beat map:** write every beat's narration first (cut into 3–7-word chunks on `/` for the tech styles), one picture idea per beat. ~170 words a minute; aim for 45–120 s unless asked. Show the beat map to the user first only if they asked to review it.
 4. **Write** the document to `/tmp/video.tsvg` with your file tool.
