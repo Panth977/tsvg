@@ -80,11 +80,19 @@
   [data-a=rate]{font-size:13px;font-weight:600;width:auto!important;padding:0 8px;border-radius:8px}
   .cc-on [data-a=cc]{box-shadow:inset 0 -3px 0 -1px #ff2d48}
   .narrow .wideonly,.wideonly.hidden,.row .hidden{display:none!important}
-  .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);width:max-content;background:#1c1c1ef2;border-radius:12px;padding:8px 8px 8px 14px;font-size:13px;line-height:1.35;box-shadow:0 6px 24px #0008;pointer-events:auto;z-index:2}
+  .toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:stretch;gap:8px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;box-sizing:border-box;background:#1c1c1ef5;border-radius:14px;padding:16px;font-size:14px;line-height:1.4;text-align:center;box-shadow:0 6px 24px #0008;pointer-events:auto;z-index:2}
   .toast.on{display:flex}
-  .toast button{border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;background:#ffffff1f}
+  .toast .t{font-weight:600;margin:0 18px 4px}
+  .toast button{border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;background:#ffffff1f;justify-content:center;text-align:center}
+  .toast button:hover{background:#ffffff33}
   .toast button.go{background:#fff;color:#000}
-  .toast button.x{background:none;opacity:.7;padding:6px 8px}
+  .toast button.go:hover{background:#e8e8e8}
+  .toast .bar{height:6px;border-radius:3px;background:#ffffff26;overflow:hidden;margin:6px 0 2px}
+  .toast .bar i{display:block;height:100%;width:0;background:#fff;border-radius:3px;transition:width .25s}
+  .toast .bar.ind i{width:35%;animation:tsvgp-ind 1.1s ease-in-out infinite}
+  @keyframes tsvgp-ind{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+  .toast .sub{font-size:12px;opacity:.7;font-variant-numeric:tabular-nums;min-height:1.4em}
+  .toast button.x{position:absolute;top:6px;right:6px;background:none;opacity:.7;padding:6px 9px}
   .menu .note{padding:8px 14px;font-size:12.5px;opacity:.75;line-height:1.4;white-space:normal;max-width:300px}
   .wide .narrowonly{display:none!important}
   .cc{position:absolute;left:50%;bottom:var(--ccb,16px);transform:translateX(-50%);width:max-content;max-width:86%;text-align:center;pointer-events:none;font-size:var(--ccs,16px);transition:bottom .2s}
@@ -319,7 +327,7 @@
         const u = new SpeechSynthesisUtterance(l.text); u.voice = v; u.lang = v.lang; u.rate = this.rate; u.volume = this.volume; speechSynthesis.speak(u);
       }
     }
-    // ── voice: browser speech voices, or generate clips in this browser (Kokoro / sanoTTS) for every spoken line ──
+    // ── voice: browser speech voices, or generate clips in this browser (Kokoro / Kitten) for every spoken line ──
     voiceRow() {
       const lang = this.opts.lang || 'en', g = this.gen;
       const vs = root.speechSynthesis ? speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)) : [];
@@ -330,19 +338,21 @@
       const note = g ? g.msg : this.genErr ? this.genErr : made ? 'Every line has a voice clip.' : vs.length ? 'Lines without a clip are read by your browser\'s voice. Generate makes natural voice clips in this browser (nothing is uploaded).' : 'Your browser has no voice for this language. Generate makes voice clips in this browser (nothing is uploaded).';
       return { id: '__voice', label: 'Voice', cur, note, choices, val: made && this.genEngine ? 'gen:' + this.genEngine : this.ttsVoice || (vs[0] && vs[0].voiceURI) };
     }
-    // speak every line of the current language with engine (kokoro | sanotts); clips become blob URLs, <voices> entries
+    // speak every line of the current language with engine (kokoro | kitten); clips become blob URLs, <voices> entries
     // join the document (scene timing follows them). Returns { 'key|lang': { src, dur, hash, engine } } (what tsvg bake writes).
     async generateVoices(name) {
       const eng = VOICE_ENGINES[name]; if (!eng || this.gen) return;
-      const lang = this.opts.lang || 'en', ENGINE = name + ':' + eng.voice, set = (msg) => { this.gen = { msg }; this.renderMenu(); if (this._toast === 'gen') this.toast(msg); };
+      const lang = this.opts.lang || 'en', ENGINE = name + ':' + eng.voice, set = (msg, frac, sub) => { this.gen = { msg: msg + (frac != null ? ' ' + Math.round(frac * 100) + '%' : '') }; this.renderMenu(); if (this._toast === 'gen') this.progress(msg, frac, sub); };
       this.genErr = null;
       try {
-        set('Loading ' + eng.label + '…');
-        const speak = (Player.speakers[name] = Player.speakers[name] || eng.load());
+        set('Getting the voice ready…', null, 'First time only; your browser keeps it after that.');
+        const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
+        const speak = (Player.speakers[name] = Player.speakers[name] || eng.load((a, b) => set('Downloading the voice…', a / b, mb(a) + ' of ' + mb(b) + ' MB · first time only')));
         const fn = await speak.catch((e) => { delete Player.speakers[name]; throw e; });
-        const lines = this.lines.slice(), out = {};
+        const lines = this.lines.slice(), out = {}, t0 = performance.now();
         for (let i = 0; i < lines.length; i++) {
-          const l = lines[i]; set(`Speaking ${i + 1}/${lines.length}…`);
+          const l = lines[i], el = (performance.now() - t0) / 1000, left = i ? Math.ceil((el / i) * (lines.length - i)) : 0;
+          set('Making the voice…', i / lines.length, `Line ${i + 1} of ${lines.length}` + (left ? ` · about ${left < 60 ? left + ' s' : Math.ceil(left / 60) + ' min'} left` : ''));
           const hash = (await sha1(name + '|' + eng.voice + '|' + l.speak)).slice(0, 10), path = 'tts/' + hash + '.wav'; // same hash as tsvg bake
           let dur = Player.clipDur[path];
           if (!dur || !this.files[path]) { const r = await fn(l.speak); this.files[path] = URL.createObjectURL(wavBlob(r.samples, r.rate)); dur = Player.clipDur[path] = r.samples.length / r.rate; }
@@ -354,30 +364,42 @@
         this.renderMenu(); this.draw(); return out;
       } catch (e) {
         this.gen = null;
-        this.genErr = /fetch|network|load|import/i.test(String(e && e.message)) ? 'Could not download ' + eng.label + ' here (this page blocks downloads, e.g. a claude.ai artifact, or you are offline). Use a browser voice, or download this page and open it from your computer.' : 'Voice: ' + (e && e.message || e);
+        // engines word a blocked download a dozen ways: ask the page instead (claude.ai artifacts refuse every fetch)
+        const blocked = !(await fetch('https://cdn.jsdelivr.net/npm/kitten-tts-js@0.1.2/package.json', { method: 'HEAD' }).then((r) => r.ok, () => false));
+        this.genErr = blocked ? 'This page can\'t download voices (claude.ai artifacts block downloads, or you are offline). To hear one, save this page and open it in your browser.' : 'Voice: ' + (e && e.message || e);
         this.renderMenu(); throw e;
       }
     }
-    // first play of a video with lines that have no clip: say how it will sound and offer a natural voice
-    async voiceHint() {
-      if (!this.controls || this._hinted || !this.lines.some((l) => !l.clip)) return; this._hinted = true;
+    // first play of a video with lines that have no clip: a centred card to pick the voice before it starts
+    voicePrompt() {
       const lang = this.opts.lang || 'en', has = root.speechSynthesis && speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith(lang));
-      const msg = has ? 'Narration is read by your browser\'s voice.' : 'This device has no voice for the narration.';
-      if (await canDownload()) this.toast(msg, [['go', 'Natural voice', () => this.naturalVoice()], ['', 'More…', () => { this.toast(); this.openMenu('__voice'); }]]);
-      else this.toast(has ? msg : msg + ' Captions are on.', has ? [['', 'Choose voice', () => { this.toast(); this.openMenu('__voice'); }]] : [], 7000);
+      const go = () => { this.toast(); this.play(); };
+      this.toast('This video has narration. Pick a voice:', [
+        ['go', 'Natural voice · Kokoro (~90 MB, once)', () => this.makeVoice('kokoro')],
+        ['', 'Quick voice · Kitten (~40 MB, once)', () => this.makeVoice('kitten')],
+        ['', has ? 'Browser voice (instant)' : 'Captions only', go],
+      ], 0, go);
     }
-    async naturalVoice() {
-      const was = this.playing; if (was) this.pause(); this._toast = 'gen'; this.toast('Loading voice…', []);
-      try { await this.generateVoices('sanotts'); this._toast = null; this.toast('Natural voice ready.', null, 2500); if (was) this.play(); }
-      catch (e) { this._toast = null; this.toast(this.genErr || String(e), [['', 'Choose voice', () => { this.toast(); this.openMenu('__voice'); }]], 9000); }
+    async makeVoice(name) {
+      this._toast = 'gen'; this.toast(null); this.progress('Getting the voice ready…', null);
+      const go = () => { this.toast(); this.play(); };
+      try { await this.generateVoices(name); this._toast = null; this.toast(); this.play(); }
+      catch (e) { this._toast = null; this.toast(this.genErr || String(e), [['go', 'Play with captions', go], ['', 'Choose voice', () => { this.toast(); this.openMenu('__voice'); }]], 0, go); }
     }
-    // toast(text, [[cls, label, fn]…], hideAfterMs): a small card at the top of the player; toast() hides it
-    toast(text, buttons, ms) {
+    // progress card: text, a bar (frac 0–1, or null = still working) and a small line under it
+    progress(text, frac, sub) {
+      const el = this.q('.toast');
+      if (!el.querySelector('.bar')) this.toast(text, []), el.querySelector('.t').insertAdjacentHTML('afterend', '<div class="bar"><i></i></div><span class="sub"></span>');
+      el.querySelector('.t').textContent = text; el.querySelector('.sub').textContent = sub || '';
+      el.querySelector('.bar').classList.toggle('ind', frac == null); el.querySelector('.bar i').style.width = frac == null ? '' : Math.round(frac * 100) + '%';
+    }
+    // toast(text, [[cls, label, fn]…], hideAfterMs, onClose): a card in the middle of the player; toast() hides it
+    toast(text, buttons, ms, onClose) {
       const el = this.q('.toast'); clearTimeout(this._toastT);
       if (text == null) { el.classList.remove('on'); return; }
       if (buttons !== undefined || !el.classList.contains('on')) {
         el.innerHTML = `<span class="t"></span>` + (buttons || []).map((b, i) => `<button class="${b[0]}" data-i="${i}">${esc(b[1])}</button>`).join('') + (ms ? '' : `<button class="x" data-i="x" aria-label="Dismiss">✕</button>`);
-        el.onclick = (e) => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; if (b.dataset.i === 'x') return this.toast(); buttons[+b.dataset.i][2](); };
+        el.onclick = (e) => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; if (b.dataset.i === 'x') return onClose ? onClose() : this.toast(); buttons[+b.dataset.i][2](); };
         el.onpointerdown = (e) => e.stopPropagation();
       }
       el.querySelector('.t').textContent = text; el.classList.add('on');
@@ -388,10 +410,10 @@
 
     // ── transport ──
     async play() {
+      if (this.controls && !this._asked && this.lines.some((l) => !l.clip)) { this._asked = true; return this.voicePrompt(); }
       if (this.t >= this.tl.duration - 0.05) this.t = 0;
       this.playing = true; this.p.classList.add('playing'); await this.ensureAudio();
       this.clock = performance.now(); this.syncAudio(true); this.loop(); this.ui(); this.showControls(false);
-      this.voiceHint();
     }
     pause() { this.playing = false; this.p.classList.remove('playing'); this.stopAudio(); this.ui(); this.showControls(true); }
     toggle() { this.playing ? this.pause() : this.play(); }
@@ -629,14 +651,29 @@
   Player.speakers = {}; Player.clipDur = {}; // per page: engines load once, clips are reused across documents
   // in-browser TTS engines, loaded on demand from jsdelivr (Kokoro: same model, voice and hash as `tsvg bake`)
   const VOICE_ENGINES = {
-    kokoro: { label: 'Kokoro (best, ~90 MB once)', voice: 'af_heart', async load() {
-      const { KokoroTTS } = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'), gpu = !!navigator.gpu; // WebGPU fp32 (~310 MB), else WASM q8 (~90 MB)
-      const t = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: gpu ? 'fp32' : 'q8', device: gpu ? 'webgpu' : 'wasm' });
+    kokoro: { label: 'Kokoro (best, ~90 MB once)', voice: 'af_heart', async load(onProgress) {
+      // ponytail: always WASM q8 (~90 MB, the size the button promises); WebGPU wants fp32 (~310 MB) and fails where navigator.gpu has no adapter
+      const { KokoroTTS } = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'), files = {};
+      const t = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm', progress_callback: (e) => {
+        if (e.status !== 'progress' || !e.total || !onProgress) return; files[e.file] = [e.loaded, e.total];
+        const v = Object.values(files); onProgress(v.reduce((a, f) => a + f[0], 0), v.reduce((a, f) => a + f[1], 0));
+      } });
       return async (text) => { const a = await t.generate(text, { voice: 'af_heart' }); return { samples: a.audio, rate: a.sampling_rate }; }; // ponytail: one generate per line (~510 tokens max)
     } },
-    sanotts: { label: 'sanoTTS (small, fast)', voice: 'heart', async load() {
-      const base = 'https://cdn.jsdelivr.net/npm/sanotts-web@0.3.0/dist/', { SanoTTS } = await import(base + 'index.js'), t = await SanoTTS.load({ assetBase: base });
-      return async (text) => { const r = await t.synthesize(text, { voice: 'heart', maxSeconds: 30 }); return { samples: r.samples, rate: r.sampleRate }; }; // 30 s per line: the nano runtime's cap
+    kitten: { label: 'Kitten (quick, ~40 MB once)', voice: 'Jasper', async load(onProgress) {
+      // kitten-tts-js (Apache-2.0 port of KittenTTS micro); its onnxruntime must find its .wasm on jsdelivr, not next to the bundle
+      const ort = await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/+esm'); ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/';
+      const { KittenTTS } = await import('https://cdn.jsdelivr.net/npm/kitten-tts-js@0.1.2/+esm');
+      // it has no progress callback: count the Hugging Face bytes as they arrive (only while it loads)
+      const f0 = root.fetch, seen = {};
+      root.fetch = async (u, o) => {
+        const r = await f0(u, o); if (!onProgress || !/huggingface\.co/.test(String(u)) || !r.body) return r;
+        const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; seen[u] = [n, total || n]; const v = Object.values(seen); onProgress(v.reduce((a, x) => a + x[0], 0), Math.max(42e6, v.reduce((a, x) => a + x[1], 0))); } // ponytail: 42e6 = micro's size until every file has started
+        return new Response(new Blob(parts), { status: r.status, headers: r.headers });
+      };
+      let t; try { t = await KittenTTS.from_pretrained('KittenML/kitten-tts-micro-0.8'); } finally { root.fetch = f0; }
+      return async (text) => { const a = await t.generate(text, { voice: 'Jasper' }); return { samples: a.data, rate: a.sampling_rate }; };
     } },
   };
   function wavBlob(samples, rate) {
@@ -646,9 +683,6 @@
     for (let i = 0; i < samples.length; i++) b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 0x7fff, true);
     return new Blob([b], { type: 'audio/wav' });
   }
-  // can this page download (voice models)? claude.ai artifacts block every fetch
-  let dl = null;
-  function canDownload() { return (dl = dl || fetch('https://cdn.jsdelivr.net/npm/sanotts-web@0.3.0/package.json', { method: 'HEAD' }).then((r) => r.ok, () => false)); }
   async function sha1(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join(''); }
   Player.voiceEngines = VOICE_ENGINES;
   root.TSVGPlayer = Player;
