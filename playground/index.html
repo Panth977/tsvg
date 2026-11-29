@@ -30,7 +30,7 @@
   <b>TSVG playground</b><span class="muted">Timeseries Scalable Vector Graphics 0.1</span>
   <span class="grow"></span>
   <a href="../spec/">Spec</a><a href="../gallery/">Gallery</a><a href="../gallery/edit-kit.html">Edit Kit catalogue</a><a href="https://github.com/Panth977/tsvg">GitHub</a>
-  <select id="ttsEngine" title="Voice engine (runs in this browser, nothing is sent to a server)"><option value="kokoro">Kokoro 82M (~90 MB, best)</option><option value="kitten">Kitten micro (~40 MB, quick)</option></select>
+  <select id="ttsEngine" title="Voice engine (runs in this browser, nothing is sent to a server)"><option value="kokoro">Kokoro 82M (~90 MB, best)</option><option value="voca">tiny-voca (~32 MB, quick)</option></select>
   <button id="tts" title="Speak every caption in this browser with the chosen engine and write &lt;voices&gt;">Voice from captions</button>
   <label class="btn">Open .tsvg / .tsvgz<input type="file" id="file" accept=".tsvg,.tsvgz,.xml,.zip" hidden></label>
 </header>
@@ -91,7 +91,7 @@ document.getElementById('file').onchange = async (e) => {
   else { original = new TextDecoder().decode(b); src.value = original; apply(); }
 };
 // Voice from captions: the player speaks each <say> (current language) in this browser with the chosen engine
-// (TSVGPlayer.generateVoices: Kokoro or Kitten, same model + voice + hash as `tsvg bake`); we write the clips into <voices>.
+// (TSVGPlayer.generateVoices: Kokoro or tiny-voca, same model + voice + hash as `tsvg bake`); we write the clips into <voices>.
 // Clips live for this tab only (tsvg bake makes files on disk).
 async function voiceFromCaptions() {
   const btn = document.getElementById('tts'); clearTimeout(deb); await apply(); if (!lastDoc) { msg.className = 'msg err'; msg.textContent = 'fix the errors first'; return; }

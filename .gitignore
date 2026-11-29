@@ -11,3 +11,5 @@ vendor/Edit-Kit.zip
 *.preview-*.png
 examples/*/*.tsvgz
 !flutter/example/assets/*.tsvgz
+.cache/
+dist-voice/

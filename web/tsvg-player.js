@@ -320,25 +320,26 @@
     stopAudio() { this.syncAudio(); if (root.speechSynthesis) speechSynthesis.cancel(); }
     // spoken lines without a baked clip use on-device TTS when a voice exists for the language
     ttsCross(prev, now) {
-      if (!root.speechSynthesis || this.muted) return;
+      if (!root.speechSynthesis || this.muted || this.ttsVoice === 'off') return;
       const mix = this.doc.mixes[this.opts.mix]; if (mix && mix.voice === 0) return;
       for (const l of this.lines) if (!l.clip && prev < l.start && l.start <= now) {
         const vs = speechSynthesis.getVoices(); const v = vs.find((v) => v.voiceURI === this.ttsVoice) || vs.find((v) => v.lang.toLowerCase().startsWith(l.lang)); if (!v) continue;
         const u = new SpeechSynthesisUtterance(l.text); u.voice = v; u.lang = v.lang; u.rate = this.rate; u.volume = this.volume; speechSynthesis.speak(u);
       }
     }
-    // ── voice: browser speech voices, or generate clips in this browser (Kokoro / Kitten) for every spoken line ──
+    // ── voice: browser speech voices, or generate clips in this browser (Kokoro / tiny-voca) for every spoken line ──
     voiceRow() {
       const lang = this.opts.lang || 'en', g = this.gen;
       const vs = root.speechSynthesis ? speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)) : [];
       const made = this.lines.length && this.lines.every((l) => l.clip);
-      const choices = Object.entries(VOICE_ENGINES).map(([id, e]) => ({ id: 'gen:' + id, label: (made && this.genEngine === id ? 'Made with ' : 'Generate with ') + e.label }))
-        .concat(vs.slice(0, 12).map((v) => ({ id: v.voiceURI, label: 'Browser: ' + v.name })));
-      const cur = g ? g.msg : made ? (this.genEngine ? VOICE_ENGINES[this.genEngine].label.split(' ')[0] : 'Recorded') : (vs.find((v) => v.voiceURI === this.ttsVoice) || vs[0] || { name: 'None' }).name;
+      if (this._dl == null) { this._dl = 0; canDownload().then((ok) => { this._dl = ok; this.renderMenu(); }); } // Kokoro only where it can download
+      const choices = Object.entries(VOICE_ENGINES).filter(([id]) => id !== 'kokoro' || this._dl === true).map(([id, e]) => ({ id: 'gen:' + id, label: (made && this.genEngine === id ? 'Made with ' : 'Generate with ') + e.label }))
+        .concat(vs.slice(0, 12).map((v) => ({ id: v.voiceURI, label: 'Browser: ' + v.name })), made ? [] : [{ id: 'off', label: 'Captions only (no voice)' }]);
+      const cur = g ? g.msg : made ? (this.genEngine ? VOICE_ENGINES[this.genEngine].label.split(' ')[0] : 'Recorded') : this.ttsVoice === 'off' ? 'Captions only' : (vs.find((v) => v.voiceURI === this.ttsVoice) || vs[0] || { name: 'None' }).name;
       const note = g ? g.msg : this.genErr ? this.genErr : made ? 'Every line has a voice clip.' : vs.length ? 'Lines without a clip are read by your browser\'s voice. Generate makes natural voice clips in this browser (nothing is uploaded).' : 'Your browser has no voice for this language. Generate makes voice clips in this browser (nothing is uploaded).';
       return { id: '__voice', label: 'Voice', cur, note, choices, val: made && this.genEngine ? 'gen:' + this.genEngine : this.ttsVoice || (vs[0] && vs[0].voiceURI) };
     }
-    // speak every line of the current language with engine (kokoro | kitten); clips become blob URLs, <voices> entries
+    // speak every line of the current language with engine (kokoro | voca); clips become blob URLs, <voices> entries
     // join the document (scene timing follows them). Returns { 'key|lang': { src, dur, hash, engine } } (what tsvg bake writes).
     async generateVoices(name) {
       const eng = VOICE_ENGINES[name]; if (!eng || this.gen) return;
@@ -347,16 +348,28 @@
       try {
         set('Getting the voice ready…', null, 'First time only; your browser keeps it after that.');
         const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
-        const speak = (Player.speakers[name] = Player.speakers[name] || eng.load((a, b) => set('Downloading the voice…', a / b, mb(a) + ' of ' + mb(b) + ' MB · first time only')));
+        const speak = (Player.speakers[name] = Player.speakers[name] || eng.load((a, b, msg) => (msg ? set(msg, null, 'First time only; your browser keeps it after that.') : set('Downloading the voice…', a / b, mb(a) + ' of ' + mb(b) + ' MB · first time only'))));
         const fn = await speak.catch((e) => { delete Player.speakers[name]; throw e; });
-        const lines = this.lines.slice(), out = {}, t0 = performance.now();
-        for (let i = 0; i < lines.length; i++) {
-          const l = lines[i], el = (performance.now() - t0) / 1000, left = i ? Math.ceil((el / i) * (lines.length - i)) : 0;
+        // caption chunks of one sentence ("b3.0", "b3.1"… with no full stop between them) are voiced together and cut
+        // apart afterwards, so the voice keeps one intonation instead of ending every chunk like a sentence
+        const lines = this.lines.slice(), out = {}, t0 = performance.now(), groups = [];
+        for (const l of lines) {
+          const g = groups[groups.length - 1], beat = (k) => k.replace(/\.\d+$/, '');
+          if (fn.joined && g && beat(g[0].key) === beat(l.key) && /\.\d+$/.test(l.key) && !/[.!?…]["')\]]?$/.test(g[g.length - 1].speak.trim())) g.push(l); else groups.push([l]);
+        }
+        let i = 0;
+        for (const g of groups) {
+          const el = (performance.now() - t0) / 1000, left = i ? Math.ceil((el / i) * (lines.length - i)) : 0;
           set('Making the voice…', i / lines.length, `Line ${i + 1} of ${lines.length}` + (left ? ` · about ${left < 60 ? left + ' s' : Math.ceil(left / 60) + ' min'} left` : ''));
-          const hash = (await sha1(name + '|' + eng.voice + '|' + l.speak)).slice(0, 10), path = 'tts/' + hash + '.wav'; // same hash as tsvg bake
-          let dur = Player.clipDur[path];
-          if (!dur || !this.files[path]) { const r = await fn(l.speak); this.files[path] = URL.createObjectURL(wavBlob(r.samples, r.rate)); dur = Player.clipDur[path] = r.samples.length / r.rate; }
-          out[l.key + '|' + lang] = this.doc.voices[l.key + '|' + lang] = { src: path, dur, hash, engine: ENGINE };
+          const whole = g.map((l) => l.speak.trim()).join(' ');
+          const hashes = await Promise.all(g.map(async (l, k) => (await sha1(name + '|' + eng.voice + '|' + (g.length > 1 ? whole + '#' + k : l.speak))).slice(0, 10))); // single lines: same hash as tsvg bake
+          const paths = hashes.map((h) => 'tts/' + h + '.wav');
+          if (paths.some((p) => !Player.clipDur[p] || !this.files[p])) {
+            const rs = g.length > 1 ? await fn.joined(g.map((l) => l.speak.trim())) : [await fn(g[0].speak)];
+            rs.forEach((r, k) => { this.files[paths[k]] = URL.createObjectURL(wavBlob(r.samples, r.rate)); Player.clipDur[paths[k]] = r.samples.length / r.rate; });
+          }
+          g.forEach((l, k) => { out[l.key + '|' + lang] = this.doc.voices[l.key + '|' + lang] = { src: paths[k], dur: Player.clipDur[paths[k]], hash: hashes[k], engine: ENGINE }; });
+          i += g.length;
         }
         if (this.doc.views) this.doc.views.clear(); // re-time scenes to the new clips
         this.genEngine = name; this.gen = null;
@@ -365,20 +378,19 @@
       } catch (e) {
         this.gen = null;
         // engines word a blocked download a dozen ways: ask the page instead (claude.ai artifacts refuse every fetch)
-        const blocked = !(await fetch('https://cdn.jsdelivr.net/npm/kitten-tts-js@0.1.2/package.json', { method: 'HEAD' }).then((r) => r.ok, () => false));
-        this.genErr = blocked ? 'This page can\'t download voices (claude.ai artifacts block downloads, or you are offline). To hear one, save this page and open it in your browser.' : 'Voice: ' + (e && e.message || e);
+        const blocked = name !== 'voca' && !(await canDownload());
+        this.genErr = blocked ? 'This page can\'t download the ' + eng.label.split(' (')[0] + ' voice (claude.ai artifacts block it). Try Quick voice instead.' : 'Voice: ' + (e && e.message || e);
         this.renderMenu(); throw e;
       }
     }
     // first play of a video with lines that have no clip: a centred card to pick the voice before it starts
     voicePrompt() {
-      const lang = this.opts.lang || 'en', has = root.speechSynthesis && speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith(lang));
-      const go = () => { this.toast(); this.play(); };
+      // tiny-voca is the one engine that runs everywhere (claude.ai artifacts too); Kokoro stays in the Voice menu where it can download
+      const captions = () => { this.ttsVoice = 'off'; this.toast(); this.play(); };
       this.toast('This video has narration. Pick a voice:', [
-        ['go', 'Natural voice · Kokoro (~90 MB, once)', () => this.makeVoice('kokoro')],
-        ['', 'Quick voice · Kitten (~40 MB, once)', () => this.makeVoice('kitten')],
-        ['', has ? 'Browser voice (instant)' : 'Captions only', go],
-      ], 0, go);
+        ['go', 'Voice · tiny-voca (~32 MB, once)', () => this.makeVoice('voca')],
+        ['', 'Captions only', captions],
+      ], 0, captions);
     }
     async makeVoice(name) {
       this._toast = 'gen'; this.toast(null); this.progress('Getting the voice ready…', null);
@@ -650,6 +662,24 @@
   }
   Player.speakers = {}; Player.clipDur = {}; // per page: engines load once, clips are reused across documents
   // in-browser TTS engines, loaded on demand from jsdelivr (Kokoro: same model, voice and hash as `tsvg bake`)
+  const VOICE_CDN = 'https://cdn.jsdelivr.net/npm/@dixitram/tsvg-voice@0.1.0/', ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/', PYODIDE = 'https://cdn.jsdelivr.net/npm/pyodide@0.26.4/';
+  // can this page download (models fetched at run time)? claude.ai artifacts refuse every fetch
+  let dlProbe = null;
+  const canDownload = () => (dlProbe = dlProbe || fetch('https://cdn.jsdelivr.net/npm/pyodide@0.26.4/package.json', { method: 'HEAD' }).then((r) => r.ok, () => false));
+  const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = () => { el.remove(); ok(); }; el.onerror = () => no(new Error('Failed to fetch ' + src)); document.head.appendChild(el); });
+  // a voice package (scripts/build-voice.mjs): voice.js + parts/<n>.js carry gzipped files as base64; returns { key → bytes }.
+  // Each part is decoded the moment it arrives and its text dropped (holding all the base64 at once crashed artifact frames).
+  async function packedFiles(base, onProgress) {
+    if (!root.TSVG_VOICE) await loadScript(base + 'voice.js');
+    const ix = root.TSVG_VOICE, all = new Uint8Array(ix.total); let at = 0, done = 0;
+    const dec = Uint8Array.fromBase64 ? (b) => Uint8Array.fromBase64(b) : (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u; };
+    root.TSVG_VOICE_PART = (n, b64) => { const u = dec(b64); all.set(u, at); at += u.length; };
+    for (const p of ix.parts) { onProgress(done, ix.total); await loadScript(base + 'parts/' + p.n + '.js'); done += p.bytes; }
+    onProgress(ix.total, ix.total); delete root.TSVG_VOICE_PART;
+    const reg = {};
+    await Promise.all(ix.entries.map(async (e) => { reg[e.key] = new Uint8Array(await new Response(new Blob([all.subarray(e.at, e.at + e.gz)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }));
+    return reg;
+  }
   const VOICE_ENGINES = {
     kokoro: { label: 'Kokoro (best, ~90 MB once)', voice: 'af_heart', async load(onProgress) {
       // ponytail: always WASM q8 (~90 MB, the size the button promises); WebGPU wants fp32 (~310 MB) and fails where navigator.gpu has no adapter
@@ -660,20 +690,76 @@
       } });
       return async (text) => { const a = await t.generate(text, { voice: 'af_heart' }); return { samples: a.audio, rate: a.sampling_rate }; }; // ponytail: one generate per line (~510 tokens max)
     } },
-    kitten: { label: 'Kitten (quick, ~40 MB once)', voice: 'Jasper', async load(onProgress) {
-      // kitten-tts-js (Apache-2.0 port of KittenTTS micro); its onnxruntime must find its .wasm on jsdelivr, not next to the bundle
-      const ort = await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/+esm'); ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/';
-      const { KittenTTS } = await import('https://cdn.jsdelivr.net/npm/kitten-tts-js@0.1.2/+esm');
-      // it has no progress callback: count the Hugging Face bytes as they arrive (only while it loads)
-      const f0 = root.fetch, seen = {};
-      root.fetch = async (u, o) => {
-        const r = await f0(u, o); if (!onProgress || !/huggingface\.co/.test(String(u)) || !r.body) return r;
-        const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0;
-        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; seen[u] = [n, total || n]; const v = Object.values(seen); onProgress(v.reduce((a, x) => a + x[0], 0), Math.max(42e6, v.reduce((a, x) => a + x[1], 0))); } // ponytail: 42e6 = micro's size until every file has started
-        return new Response(new Blob(parts), { status: r.status, headers: r.headers });
+    voca: { label: 'tiny-voca (quick, ~32 MB once)', voice: 'M2', async load(onProgress) {
+      // @dixitram/tsvg-voice (scripts/build-voice.mjs): tiny-voca + its dizione phonemizer on Pyodide + numpy + onnxruntime,
+      // all as scripts, so it runs in claude.ai artifacts too. Pyodide and onnxruntime fetch their files; we answer from memory.
+      const reg = await packedFiles(root.TSVG_VOICE_BASE || VOICE_CDN, onProgress);
+      const f0 = root.fetch;
+      root.fetch = (u, o) => { const k = String((u && u.url) || u), b = reg[k]; return b ? Promise.resolve(new Response(b, { headers: { 'content-type': /\.wasm$/.test(k) ? 'application/wasm' : 'application/octet-stream' } })) : f0(u, o); };
+      let py, session;
+      try {
+        onProgress(0, 0, 'Starting the voice…');
+        if (!root.loadPyodide) await loadScript(PYODIDE + 'pyodide.js');
+        py = await root.loadPyodide({ indexURL: PYODIDE }); await py.loadPackage('numpy');
+        py.FS.mkdirTree('/dizione-data'); py.FS.mkdirTree('/dizione-src/dizione/data');
+        for (const [k, b] of Object.entries(reg)) {
+          if (k.startsWith('voca:phonemizer/')) py.FS.writeFile('/dizione-data/' + k.slice(16), b);
+          else if (k.startsWith('voca:dizione/')) py.FS.writeFile('/dizione-src/dizione/' + k.slice(13), b);
+        }
+        py.runPython(`
+import json, os, sys
+os.environ["DIZIONE_DATA"] = "/dizione-data"
+sys.path.insert(0, "/dizione-src")
+import dizione
+def tsvg_phonemize(text):
+    try: r = dizione.phonemize(text)
+    except ValueError: return "null"
+    return json.dumps({"ids": list(r.ids), "stress": list(r.stress)})
+tsvg_phonemize("Warm up.")`);
+        const ort = await import(ORT_DIST + 'ort.wasm.min.mjs');
+        Object.assign(ort.env.wasm, { wasmPaths: ORT_DIST, numThreads: 1 }); // no threads: artifacts aren't cross-origin isolated
+        session = await ort.InferenceSession.create(reg['voca:model.onnx'], { executionProviders: ['wasm'] });
+        var T = ort.Tensor;
+      } finally { root.fetch = f0; }
+      const cfg = JSON.parse(new TextDecoder().decode(reg['voca:config.json'])), voice = Math.max(0, cfg.voices.indexOf('M2'));
+      const phon = py.globals.get('tsvg_phonemize'), LIMIT = 500; // the model reads up to 512 tokens per call
+      const ints = (a) => new T('int64', BigInt64Array.from(a, BigInt), [1, a.length]), one = (v) => new T('float32', Float32Array.from([v]), [1]);
+      const pieces = (text, outp) => { // a sentence that phonemizes too long splits at commas, then in halves
+        const p = JSON.parse(phon(text)); if (!p) return; if (p.ids.length <= LIMIT) return void outp.push(p);
+        const parts = text.split(/(?<=[,;:])\s+/).length > 1 ? text.split(/(?<=[,;:])\s+/) : [text.slice(0, text.length >> 1), text.slice(text.length >> 1)];
+        for (const t of parts) pieces(/[.!?,;:]$/.test(t.trim()) ? t : t + '.', outp);
       };
-      let t; try { t = await KittenTTS.from_pretrained('KittenML/kitten-tts-micro-0.8'); } finally { root.fetch = f0; }
-      return async (text) => { const a = await t.generate(text, { voice: 'Jasper' }); return { samples: a.data, rate: a.sampling_rate }; };
+      const run = async (p) => (await session.run({ tokens: ints(p.ids), stress: ints(p.stress), voice: new T('int64', BigInt64Array.from([BigInt(voice)]), [1]), speed: one(1), pitch_shift: one(0), pitch_range: one(1) }));
+      const SP = cfg.vocab['<sp>'], HOP = cfg.hop || 256;
+      // one sentence given as caption chunks: voice it whole, cut the audio where each chunk's tokens end (durations: frames per token)
+      const joined = async (texts) => {
+        const whole = texts.join(' '), full = JSON.parse(phon(/[.!?…]["')\]]?$/.test(whole) ? whole : whole + '.'));
+        if (!full || full.ids.length > LIMIT) return Promise.all(texts.map((t) => speak(t)));
+        const r = await run(full), audio = r.audio.data, dur = r.durations.data, ends = [];
+        let pos = 1; // after <bos>; chunks phonemized alone give the same tokens, plus an <sp> where a chunk ends without a mark
+        for (let k = 0; k < texts.length; k++) {
+          const p = JSON.parse(phon(texts[k])); if (!p) return Promise.all(texts.map((t) => speak(t)));
+          pos += p.ids.length - 2; ends.push(pos);
+          if (k < texts.length - 1 && full.ids[pos] === SP) pos++;
+        }
+        if (pos !== full.ids.length - 1) { const n = full.ids.length - 2; for (let k = 0; k < ends.length; k++) ends[k] = 1 + Math.round(((k + 1) / ends.length) * n); } // ponytail: context changed the phones; split evenly by tokens
+        const at = (t) => { let f = 0; for (let k = 0; k < t; k++) f += Number(dur[k]); return Math.min(audio.length, f * HOP); };
+        let peak = 0; for (let k = 0; k < audio.length; k++) peak = Math.max(peak, Math.abs(audio[k]));
+        const g = peak > 0.99 ? 0.99 / peak : 1;
+        return ends.map((e, k) => { const a = audio.slice(k ? at(ends[k - 1]) : 0, k === ends.length - 1 ? audio.length : at(e)); if (g !== 1) for (let q = 0; q < a.length; q++) a[q] *= g; return { samples: a, rate: 24000 }; });
+      };
+      const speak = async (text) => {
+        const ps = [], chunks = [];
+        for (const sn of text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+(?=["'(\[]?[A-Z0-9])/)) pieces(/[.!?…,;:]["')\]]?$/.test(sn) ? sn : sn + '.', ps); // the model wants a closing mark
+        for (const p of ps) chunks.push((await run(p)).audio.data);
+        const n = chunks.reduce((a, c) => a + c.length, 0), out = new Float32Array(n); let o = 0, peak = 0;
+        for (const c of chunks) { out.set(c, o); o += c.length; }
+        for (let k = 0; k < n; k++) peak = Math.max(peak, Math.abs(out[k]));
+        if (peak > 0.99) for (let k = 0; k < n; k++) out[k] *= 0.99 / peak; // the model can peak a little above 1.0
+        return { samples: out, rate: 24000 };
+      };
+      speak.joined = joined;
+      return speak;
     } },
   };
   function wavBlob(samples, rate) {
