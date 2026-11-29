@@ -28,13 +28,13 @@ Pick one. `how_it_works` and `why_number` cover most tech topics.
 
 | Arc | Shape (one beat each, roughly) | Use for |
 |---|---|---|
-| `how_it_works` | Hook question → the everyday moment → the hidden part, named → step → step → step → the surprising number → recap → follow | systems, protocols, devices (DNS, torrents, auto-rotate, the RTC clock) |
-| `why_number` | Hook with the wrong-looking number → the two ways to count → show both side by side → where the gap comes from → it grows (bigger case) → who fixed the name / why nobody uses it → recap → follow | 931 GB, battery %, megapixels, "5G" speeds |
-| `why_hard` | Hook → "it looks easy" → layer 1 of what it takes → layer 2 → layer 3 + the scale number → who tried and how far they got → the honest answer (AI can't either, yet) → follow | browsers, search engines, chips, OSes |
-| `myth_check` | The fear, stated fairly → what it really can do (proof: the policy text, a setting) → what it can't → the real risk → what to change today → follow | smart TV, phone "listening", deleted photos |
-| `news_explained` | Headline fact → who the people/companies are → what happened, in order → why it matters to you → what's not known yet → follow | court cases, outages, CEOs, regulations |
+| `how_it_works` | Hook question → the everyday moment → the hidden part, named → step → step → step → the surprising number → recap | systems, protocols, devices (DNS, torrents, auto-rotate, the RTC clock) |
+| `why_number` | Hook with the wrong-looking number → the two ways to count → show both side by side → where the gap comes from → it grows (bigger case) → who fixed the name / why nobody uses it → recap | 931 GB, battery %, megapixels, "5G" speeds |
+| `why_hard` | Hook → "it looks easy" → layer 1 of what it takes → layer 2 → layer 3 + the scale number → who tried and how far they got → the honest answer (AI can't either, yet) | browsers, search engines, chips, OSes |
+| `myth_check` | The fear, stated fairly → what it really can do (proof: the policy text, a setting) → what it can't → the real risk → what to change today | smart TV, phone "listening", deleted photos |
+| `news_explained` | Headline fact → who the people/companies are → what happened, in order → why it matters to you → what's not known yet | court cases, outages, CEOs, regulations |
 | `connection` | Hook: the odd pair → thing A at its peak (a year chip) → the step that led on (another year) → the idea that carried over → thing B today → the link in one line → callback sign-off | tech history, "X was built on Y" |
-| `what_happens` | Hook: the action → stop 1 → stop 2 → … (4–6 stops, each one named) → all of it in N ms → follow | a URL, a payment tap, sending a photo |
+| `what_happens` | Hook: the action → stop 1 → stop 2 → … (4–6 stops, each one named) → all of it in N ms | a URL, a payment tap, sending a photo |
 
 ## 3. Beats, chunks and words
 
@@ -59,7 +59,7 @@ Pick one. `how_it_works` and `why_number` cover most tech topics.
 
 1. **Recap** in one line that echoes the beats: "Name, number, / handshake, packets."
 2. Optional **callback**: open and close on the same person or object; the sign-off can echo the topic (the Dota reel ends "GG,").
-3. **Follow card** (`tx:follow`) with a **teaser** for a related question: "Follow Your Channel, / and next time, / I'll show you what a cookie / really remembers." The teaser is a real next topic, not "more videos".
+3. **No follow card unless the user asks for one.** The recap (or the callback) is the last beat. Only when the user asks for a channel end card and gives their channel name, add `tx:follow` with a **teaser** for a related question: "Follow <their channel>, / and next time, / I'll show you what a cookie / really remembers." The teaser is a real next topic, not "more videos".
 
 ## 5. The post (deliver this with the video)
 

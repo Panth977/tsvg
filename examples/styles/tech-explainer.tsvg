@@ -80,7 +80,6 @@
       <tx:stat x="540" y="1130" value="&lt; 1 s" size="110" at="=cue('b7.2')"/>
     </tx:beat>
 
-    <tx:follow id="end" channel="Your Channel" say="Follow Your Channel, / and next time, / I'll show you what a cookie / really remembers."/>
   </timeline>
 
   <!-- written by `tsvg bake`: one recorded clip per <say> line and language -->
@@ -109,9 +108,5 @@
     <voice say="b7.0" lang="en" src="voice/tech-explainer/en/b7.0.6ec2e6f3a1.m4a" dur="1.17" hash="6ec2e6f3a1" engine="kokoro:am_michael"/>
     <voice say="b7.1" lang="en" src="voice/tech-explainer/en/b7.1.bff3abfe89.m4a" dur="1.51" hash="bff3abfe89" engine="kokoro:am_michael"/>
     <voice say="b7.2" lang="en" src="voice/tech-explainer/en/b7.2.1cb4b3c9dc.m4a" dur="2.03" hash="1cb4b3c9dc" engine="kokoro:am_michael"/>
-    <voice say="end.0" lang="en" src="voice/tech-explainer/en/end.0.096cd58d51.m4a" dur="1.39" hash="096cd58d51" engine="kokoro:am_michael"/>
-    <voice say="end.1" lang="en" src="voice/tech-explainer/en/end.1.193f6d773a.m4a" dur="1.32" hash="193f6d773a" engine="kokoro:am_michael"/>
-    <voice say="end.2" lang="en" src="voice/tech-explainer/en/end.2.412f2194a2.m4a" dur="1.69" hash="412f2194a2" engine="kokoro:am_michael"/>
-    <voice say="end.3" lang="en" src="voice/tech-explainer/en/end.3.38de8e4eda.m4a" dur="1.22" hash="38de8e4eda" engine="kokoro:am_michael"/>
   </voices>
 </tsvg>

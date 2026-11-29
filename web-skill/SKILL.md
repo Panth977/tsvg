@@ -50,4 +50,4 @@ The artifact sandbox blocks every network request except scripts from cdn.jsdeli
 - Keep `dur="auto"` on beats so each lasts as long as its narration. A text value that starts with `=` is an expression: write `\=` for a literal.
 - Body text `size` ≥ 34, headings 64–110; keep everything inside the frame in every layout (portrait is the tightest).
 - Say numbers and units the way they should be spoken ("one terabyte", "40 percent"), so voice and caption agree.
-- Never copy a real channel's or company's name, branding or logo as the video's own; `tx:follow channel` is the user's name or omit the end card.
+- No "follow / subscribe" end card (`tx:follow`) unless the user asks for one; then it carries the user's own channel name. Never use a real channel's or company's name, branding or logo as the video's own.

@@ -44,7 +44,6 @@ Use the **tsvg** skill for the CLI (`TSVG=…`, `npm install`, Chrome, Kokoro vo
       <tx:label x="300" y="420" text="1 KB" sub="the box: 1,000 bytes" size="48" at="=cue('b2.0')" hl="=tx:on(cue('b2.1'), cue('b2.2'))"/>
       <tx:label x="780" y="420" text="1 KB" sub="Windows: 1,024 bytes" size="48" at="=cue('b2.2')" hl="=tx:on(cue('b2.2'), sdur)"/>
     </tx:beat>
-    <tx:follow id="end" channel="Your Channel" say="Follow Your Channel, / and next time, / I'll show you where the other 7% went."/>
   </timeline>
 </tsvg>
 ```
@@ -54,7 +53,7 @@ Use the **tsvg** skill for the CLI (`TSVG=…`, `npm install`, Chrome, Kokoro vo
 | Component | What | Place by |
 |---|---|---|
 | `tx:beat` | a scene: `say` cut on `/` → voice lines `<id>.0`, `<id>.1`…; word-by-word caption; the stage; `zoom zx zy` push-in; `plate="1"` = paper plate behind the caption on busy scenes | — |
-| `tx:follow` | end card: channel window, closing line inside it, Follow button | — |
+| `tx:follow` | end card: channel window, closing line inside it, Follow button. **Only when the user asks for one** (their own channel); otherwise the video ends on the recap | — |
 | `tx:tile` | logo tile: `src` (real logo PNG) · `icon` (Lucide) · `glyph`; `label` `sub` under it | centre |
 | `tx:label` | boxed name + small line; `tx ty` leader line to the part it names; `mono="1"` for numbers/code | centre |
 | `tx:pill` | `kind="green"` (steps, "You"), `dark` (a value in transit), `gear` (an engine / setting name) | centre |
@@ -81,7 +80,7 @@ Use the **tsvg** skill for the CLI (`TSVG=…`, `npm install`, Chrome, Kokoro vo
 - **Real things, simply drawn:** real product logos in tiles, real numbers, real UI words ("Local Disk (E:)", "Privacy Policy"). Isometric props stay pale green and outlined; no gradients, no shadows beyond the tile drop, no photos.
 - **Calm motion:** pop, draw, fade, a slow push-in on detail beats. No loops, shakes, spins or bouncing text. The payoff beat is the stillest.
 - **Fair and exact:** check facts; say who claims what; leave out any number you're not sure of.
-- Never copy another channel's name, avatar or branding: `tx:follow channel` is the user's own.
+- No follow / subscribe end card unless the user asks for one; then `tx:follow channel` is the user's own channel, never another's name, avatar or branding.
 
 ## Gotchas
 

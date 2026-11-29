@@ -152,7 +152,7 @@ Seen in: "60×", "$391.5M · 40 states", "$3,135,000". Use for: the moment the a
 ```
 
 ### 14. Recap — the steps as one line
-Seen in: endings before the follow card. Use for: the last beat before `tx:follow`.
+Seen in: endings. Use for: the last beat of the video.
 ```xml
 <tx:beat id="r14" say="Name, number, / handshake, packets.">
   <tx:pill x="540" y="560" text="1 · DNS lookup" at="=cue('r14.0')"/><tx:pill x="540" y="680" text="2 · Connect" at="=cue('r14.0') + 0.4"/>
@@ -246,7 +246,7 @@ The recipes are a vocabulary, not a menu. The reference reels keep inventing: a 
 - **Bookend:** open and close on the same object or person; the last line can call back to the topic (the Dota reel signs off "GG,").
 - Keep the house rules (paper, ink, one green focus, sync to the voice, calm motion). Everything else is yours.
 
-### Follow card (always last)
+### Follow card (only when the user asks for one, with their own channel name; then it is last)
 ```xml
 <tx:follow id="end" channel="Your Channel" say="Follow Your Channel, / and next time, / I'll show you what a cookie / really remembers."/>
 ```
