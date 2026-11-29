@@ -274,5 +274,44 @@
     "skip": [
       "flutter"
     ]
+  },
+  {
+    "name": "report-flow",
+    "file": "templates/report.tsvg",
+    "t": 11,
+    "layout": "landscape"
+  },
+  {
+    "name": "report-flow-portrait",
+    "file": "templates/report.tsvg",
+    "t": 11,
+    "layout": "portrait"
+  },
+  {
+    "name": "report-diff",
+    "file": "templates/report.tsvg",
+    "t": 20,
+    "layout": "landscape"
+  },
+  {
+    "name": "explain-arch",
+    "file": "templates/explain.tsvg",
+    "t": 10,
+    "layout": "landscape"
+  },
+  {
+    "name": "explain-seq",
+    "file": "templates/explain.tsvg",
+    "t": 19,
+    "layout": "landscape"
+  },
+  {
+    "name": "explain-code-light",
+    "file": "templates/explain.tsvg",
+    "t": 27,
+    "layout": "portrait",
+    "opts": {
+      "theme": "light"
+    }
   }
 ]

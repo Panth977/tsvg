@@ -44,7 +44,8 @@
 ## For agents (and people in a hurry)
 
 ```sh
-tsvg new my-report                 # report template on the tsvg:report library: edit the props of 5 lines
+tsvg new my-report                 # report template on tsvg:report: title → flow diagram → diff → checks → open
+tsvg new my-explainer --template explain   # "how does X work": architecture → sequence → highlighted code → summary
 tsvg check my-report/my-report.tsvg  # compiler: errors with line numbers + "did you mean", off-frame / overlapping text
 tsvg make  my-report/my-report.tsvg  # check → bake voices → contact sheets (one PNG per layout) → my-report.tsvg.zip
 tsvg lib report                    # the components of a library, one line each
@@ -79,7 +80,7 @@ A library (`.tsvgl`) packages **components with props**, **styles** (themes, fon
 
 | Library | Components | Demo |
 | --- | --- | --- |
-| `tsvg:report` | `title` `list` (change / check / open / step / no) `shot` `stat` `compare` `code` | [▶ report](https://panth977.github.io/tsvg/playground/?doc=../examples/libs/report.tsvg) |
+| `tsvg:report` | `title` `flow` `seq` `arch` `code` (highlighted, `hl` lines) `diff` `files` `shot` `stat` `compare` `sum` `list` (change / check / open / step / no) | [▶ report](https://panth977.github.io/tsvg/playground/?doc=../examples/libs/report.tsvg) |
 | `tsvg:explainer` | `title` `point` `chapter` `steps` `stat` `quote` `picture` `versus` `outro` | [▶ explainer](https://panth977.github.io/tsvg/playground/?doc=../examples/libs/explainer.tsvg) |
 | `tsvg:tech` | tech explainers in 16:9, 9:16 and 1:1 from one document: `beat` (scene + word-by-word caption; tall or wide stage) `follow` `tile` `label` `pill` `wire` `packet` `box` (isometric) `room` `window` `phone` `doc` `code` `tokens` `chip` `shot` (real UI + ring) `stat` `headline` `sum` `qs`; themes paper (green) · oizom · oizom-dark; skills `tech-explainer`, `codebase-explainer` | [▶ tech explainer](https://panth977.github.io/tsvg/playground/?doc=../examples/styles/tech-explainer.tsvg) · [▶ codebase](https://panth977.github.io/tsvg/playground/?doc=../examples/styles/codebase-explainer.tsvg) |
 | `tsvg:fx` | overlays `grain` `vignette` `scanlines` `leak` `flash`; wrappers `grade` (looks) `glow` `shake` `beat` | [▶ effects + beats](https://panth977.github.io/tsvg/playground/?doc=../examples/fx/fx.tsvg) |
@@ -170,10 +171,10 @@ Install or load from a CDN ([JSR: @panth977/tsvg](https://jsr.io/@panth977/tsvg)
 
 ```ts
 import { TSVGPlayer, TSVG, TSVGZip } from "jsr:@panth977/tsvg";            // Deno / bundlers (npx jsr add @panth977/tsvg)
-import { TSVGPlayer } from "https://esm.sh/jsr/@panth977/tsvg@0.11.0";     // any browser, no build
+import { TSVGPlayer } from "https://esm.sh/jsr/@panth977/tsvg@0.12.0";     // any browser, no build
 ```
 ```html
-<script src="https://esm.sh/jsr/@panth977/tsvg@0.11.0/dist/tsvg.js?raw"></script>  <!-- classic script: window.TSVG, TSVGZip, TSVGPlayer -->
+<script src="https://esm.sh/jsr/@panth977/tsvg@0.12.0/dist/tsvg.js?raw"></script>  <!-- classic script: window.TSVG, TSVGZip, TSVGPlayer -->
 <!-- or from npm (jsdelivr; works inside claude.ai artifacts, + tsvg-libs.js bundles the built-in libraries):
      <script src="https://cdn.jsdelivr.net/npm/@dixitram/tsvg@0.10.1/tsvg.js"></script>
      <script src="https://cdn.jsdelivr.net/npm/@dixitram/tsvg@0.10.1/tsvg-libs.js"></script>

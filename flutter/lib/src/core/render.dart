@@ -9,6 +9,7 @@ import 'expr.dart';
 import 'js.dart';
 import 'model.dart';
 import 'path_data.dart';
+import 'syntax.dart';
 
 final RegExp _numeric = RegExp(r'^-?[0-9]*\.?[0-9]+$');
 final RegExp _token = RegExp(r'^\$[A-Za-z_]\w*$');
@@ -272,7 +273,16 @@ List<String> wrapText(TsvgCanvas c, String txt, double maxw, FontSpec font) {
 /// The text of a text node: a numeric literal renders exactly as written ("01"), 0.2.2.
 String textOf(TsvgNode n, Env env) {
   final raw = pick(n.a, 'text', env);
-  return raw != null && _numeric.hasMatch(raw) ? raw : toStr(value(raw, env, _doc(env)) ?? '');
+  final t = raw != null && _numeric.hasMatch(raw) ? raw : toStr(value(raw, env, _doc(env)) ?? '');
+  if (!_hasSyntax(n)) return t;
+  final bg = parseColor(env.theme['bg']);
+  final dark = bg == null || (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 140;
+  return syntaxMarkup(t, pick(n.a, 'syntax', env) ?? '', dark);
+}
+
+bool _hasSyntax(TsvgNode n) {
+  final s = n.a['syntax'];
+  return s != null && s.isNotEmpty && s != '0';
 }
 
 // ───────── rich text (0.6): spans, letter spacing, split into words/letters, text on a path ─────────
@@ -281,7 +291,7 @@ String textOf(TsvgNode n, Env env) {
 // with variables u (index) and u_n. path="M …" lays one line along a path (offset 0–1 slides it).
 
 /// True when a `<text>` uses the 0.6 rich text engine.
-bool isRich(TsvgNode n) => n.a['rich'] != null || n.a['split'] != null || n.a['ls'] != null || n.a['path'] != null;
+bool isRich(TsvgNode n) => n.a['rich'] != null || n.a['split'] != null || n.a['ls'] != null || n.a['path'] != null || _hasSyntax(n);
 
 /// A span of rich text with its style.
 class RichRun {
@@ -406,7 +416,7 @@ RichLayout richLayout(TsvgCanvas c, TsvgNode n, Env env, RichProp P, String txt)
       );
   double measure(String t, RichRun r) => c.measureText(t, fontFor(r));
   final pieces = <RichPiece>[];
-  final rich = n.a['rich'] != null && n.a['rich'] != '0';
+  final rich = (n.a['rich'] != null && n.a['rich'] != '0') || _hasSyntax(n);
   for (final r in parseRich(txt, rich)) {
     var at = 0;
     void add(String t) {
@@ -436,7 +446,7 @@ RichLayout richLayout(TsvgCanvas c, TsvgNode n, Env env, RichProp P, String txt)
       continue;
     }
     pc.w = measure(pc.t, pc.r);
-    if (pc.sp && cur.pieces.isEmpty) continue;
+    if (pc.sp && cur.pieces.isEmpty && !_hasSyntax(n)) continue; // code keeps its indentation
     if (!pc.sp && maxw > 0 && cur.w + pc.w > maxw && cur.pieces.any((q) => !q.sp)) end();
     pc.x = cur.w;
     cur.pieces.add(pc);

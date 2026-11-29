@@ -71,7 +71,7 @@
       <group x="=W/2" y="=H-120" y.portrait="=H-260" at="%{at}">
         <anim prop="opacity" from="0" to="1" dur="0.5"/>
         <rect x="-760" x.portrait="-480" y="-44" w="1520" w.portrait="960" h="88" r="44" fill="$panel"/>
-        <text x="0" y="0" size="32" maxw="1440" maxw.portrait="900" align="center" fill="$fg" text="%{text}"/>
+        <text x="0" y="0" size="32" maxw="1440" maxw.portrait="900" align="center" fill="$fg" rich="1" text="%{text}"/>
       </group>
     </if>
   </component>

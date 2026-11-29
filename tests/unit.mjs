@@ -35,7 +35,7 @@ const o = { base: pathToFileURL(ROOT + 'tests/x.tsvg').href, libBase: pathToFile
 {
   const x = `<tsvg title="t"><import src="tsvg:report" as="r" key="K-1"/><themes><theme id="dark" accent="#f00"/></themes>
     <timeline><r:title title="Hello" say="Hi there."/><r:list title="L" items="a | b :: c" kind="step"/></timeline></tsvg>`;
-  const libs = await T.loadLibs(x, o); eq(Object.keys(libs).length, 2, 'report + base loaded');
+  const libs = await T.loadLibs(x, o); eq(Object.keys(libs).length, 3, 'report + base + icons loaded');
   const f = T.flatten(x, libs, o); eq(f.errors, [], 'lib errors');
   const d = T.parse(f.xml);
   eq(d.scenes.length, 2, 'two scenes'); eq(d.themes.dark.accent, '#f00', 'doc token wins'); eq(d.themes.dark.bg, '#0d1016', 'lib token fills in');
@@ -100,8 +100,18 @@ const o = { base: pathToFileURL(ROOT + 'tests/x.tsvg').href, libBase: pathToFile
   eq(T.captions(d, {}), 'WEBVTT\n\n00:00:00.500 --> 00:00:02.750\nHello there.\n\n00:00:03.000 --> 00:00:04.000\nBye.\n', 'vtt');
   eq(T.captions(d, {}, 'srt').split('\n').slice(0, 3), ['1', '00:00:00,500 --> 00:00:02,750', 'Hello there.'], 'srt');
 }
+// 0.12: syntax="…" turns code into coloured rich markup; static modifiers :first :rest :lo :hi
+{
+  eq(T.syntaxMarkup('const x = f("a"); // c', 'ts', true), '[const](#ff7b72) x \\= [f](#d2a8ff)(["a"](#a5d6ff)); [// c](#8b949e)', 'syntax ts');
+  eq(T.syntaxMarkup('+ a\n- b', 'diff', false), '[+ a](#1a7f37)\n[- b](#cf222e)', 'syntax diff');
+  eq(T.syntaxMarkup('x = 1', 'src/app/main.py', true), 'x \\= [1](#79c0ff)', 'syntax from a file name');
+  const x = '<tsvg><defs><component id="c" props="v"><text text="%{v:first}|%{v:rest}|%{v:lo}|%{v:hi}"/></component></defs><timeline><scene id="a" dur="1"><c v="M src/a.ts 3-5"/></scene></timeline></tsvg>';
+  const f = T.flatten(x); eq(f.errors, [], 'modifiers: no errors');
+  eq(/text="([^"]*)"/.exec(f.xml)[1], 'M|src/a.ts 3-5|3|5', 'modifiers :first :rest :lo :hi');
+}
+
 // every built-in library example checks clean
-for (const f of ['examples/libs/report.tsvg', 'examples/libs/explainer.tsvg', 'templates/report.tsvg', 'examples/charts/charts.tsvg', 'examples/fx/fx.tsvg', 'examples/video/video.tsvg', 'examples/text/text.tsvg', 'examples/layout/layout.tsvg']) {
+for (const f of ['examples/libs/report.tsvg', 'examples/libs/explainer.tsvg', 'templates/report.tsvg', 'templates/explain.tsvg', 'examples/charts/charts.tsvg', 'examples/fx/fx.tsvg', 'examples/video/video.tsvg', 'examples/text/text.tsvg', 'examples/layout/layout.tsvg']) {
   const x = readFileSync(ROOT + f, 'utf8'); const oo = Object.assign({}, o, { base: pathToFileURL(ROOT + f).href });
   const libs = await T.loadLibs(x, oo); const v = T.validate(x, Object.assign({ libs }, oo)); ok(v.ok, f + ': ' + v.errors[0]);
 }

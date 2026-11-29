@@ -53,7 +53,7 @@
   // symbols, gradients, fns) and document defaults. <r:title text="…"/> expands a component with props.
   // Expansion is static and happens before parse: flatten() turns a document with imports into plain TSVG
   // (packages carry the flattened main.tsvg, so every player plays them). Local components live in <defs>.
-  const PKG = '0.11.0'; // package version: tsvg:<lib> resolves to this release's libs on jsr.io
+  const PKG = '0.12.0'; // package version: tsvg:<lib> resolves to this release's libs on jsr.io
   const HEAD = ['layouts', 'options', 'mixes', 'themes', 'strings', 'defs', 'assets', 'music', 'backdrop', 'overlay'];
   const BUILTIN = new Set(['tsvg', 'layouts', 'layout', 'options', 'option', 'choice', 'mixes', 'mix', 'themes', 'theme', 'strings', 's', 'defs', 'fn', 'symbol', 'linear', 'radial', 'stop', 'clip', 'mask', 'data', 'assets', 'asset', 'font', 'voices', 'voice', 'music', 'backdrop', 'overlay', 'timeline', 'scene', 'say', 'sfx', 'anim', 'keys', 'rect', 'circle', 'ellipse', 'line', 'path', 'text', 'image', 'group', 'use', 'import', 'component', 'prop', 'slot', 'each', 'if']);
   const needsLibs = (xml) => /<(import|component|dict)\b/.test(xml);
@@ -270,7 +270,9 @@
     // %{p} = the prop's value; %{p#} = a short stable hash of it (ids that follow the content, e.g. say ids)
     // %{dict[p]}: the entry of <dict id="dict"> whose key is p's value; %{p:sum}: the sum of p's numbers
     const dicts = vals.__dicts || {};
-    const sub = (s, v) => (s.indexOf('%{') < 0 ? s : s.replace(/%\{([A-Za-z_][\w.|-]*)(?:\[([A-Za-z_][\w.-]*)\])?(#|:count|:sum)?\}/g, (m, k, dk, h) => {
+    // %{p:first} its first non-space character, %{p:rest} all after its first word, %{p:lo} / %{p:hi} its first / last
+    // whole number (0 if none): 'M src/a.ts' → M / src/a.ts; '3-5' → 3 / 5; '1>2' → 1 / 2 (0.12)
+    const sub = (s, v) => (s.indexOf('%{') < 0 ? s : s.replace(/%\{([A-Za-z_][\w.|-]*)(?:\[([A-Za-z_][\w.-]*)\])?(#|:count|:sum|:first|:rest|:lo|:hi)?\}/g, (m, k, dk, h) => {
       if (dk != null) {
         const d = dicts[k]; const key = v[dk];
         if (!d) { errors.push('line ' + line + ' <' + who + '>: no <dict id="' + k + '">'); return ''; }
@@ -281,6 +283,9 @@
       const val = k.indexOf('|') < 0 ? v[k] : k.split('|').map((x) => v[x]).find((x) => x != null && x !== '') ?? v[k.split('|').pop()];
       if (val == null) { errors.push('line ' + line + ' <' + who + '>: %{' + k + '} is not a prop here'); return ''; }
       if (h === '#') return 'h' + uidOf(val);
+      if (h === ':first') return String(val).trim().charAt(0);
+      if (h === ':rest') return String(val).trim().replace(/^\S+\s*/, '');
+      if (h === ':lo' || h === ':hi') { const ns = String(val).match(/\d+/g) || ['0']; return h === ':lo' ? ns[0] : ns[ns.length - 1]; }
       if (h === ':sum') return String(String(val).split(/[|,\s]+/).filter((x) => NUMERIC.test(x)).reduce((a, x) => a + +x, 0));
       if (h) return String(val.split(/[\n‖]/.test(val) ? /\n|‖/ : '|').filter((x) => x.trim() !== '').length);
       return val;
@@ -753,13 +758,84 @@
     const fams = String(P('font', '') || doc.font || '').split(',').map((f) => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
     return (P('italic', 0) ? 'italic ' : '') + P('weight', 400) + ' ' + P('size', 48) + 'px ' + fams.map((f) => "'" + f + "', ").join('') + FONT;
   }
-  function textOf(n, env) { const raw = pick(n.a, 'text', env); return raw != null && NUMERIC.test(raw) ? raw : String(value(raw, env, env.doc) ?? ''); }
+  function textOf(n, env) {
+    const raw = pick(n.a, 'text', env); const t = raw != null && NUMERIC.test(raw) ? raw : String(value(raw, env, env.doc) ?? '');
+    if (n.a.syntax == null || n.a.syntax === '' || n.a.syntax === '0') return t;
+    const bg = parseColor(env.theme && env.theme.bg); const dark = !bg || (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 140;
+    return syntaxMarkup(t, String(pick(n.a, 'syntax', env)), dark);
+  }
+
+  // ───────── syntax="ts|js|py|go|dart|rust|java|kotlin|swift|c|sh|sql|json|yaml|html|css|diff" (0.12) ─────────
+  // The text becomes rich markup with one colour per token (keywords, strings, comments, numbers, calls, types);
+  // leading spaces are kept. Palette follows the theme's bg (GitHub dark / light). Same output in the Flutter engine.
+  const SYN_C = 'break case catch class const continue default do else enum extends false finally for if import in new null return static super switch this throw true try void while';
+  const SYN_KW = {
+    js: SYN_C + ' async await delete export from function instanceof let of typeof var yield undefined',
+    py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self',
+    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false',
+    dart: SYN_C + ' abstract as async await dynamic extends factory final get implements is late library mixin on part required set show sealed typedef var with yield',
+    rust: 'as async await break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while',
+    java: SYN_C + ' abstract boolean byte char double final float implements instanceof int interface long native package private protected public short synchronized throws transient var',
+    kotlin: SYN_C + ' as by data fun in interface internal is object open override private protected public sealed suspend typealias val var when',
+    swift: SYN_C + ' as associatedtype defer extension fileprivate func guard inout internal is let mutating nil open operator private protocol public repeat self Self some struct typealias var where',
+    c: SYN_C + ' auto char double extern float goto inline int long register short signed sizeof struct typedef union unsigned volatile include define',
+    sh: 'if then else elif fi for while until do done case esac in function return export local readonly echo exit set unset source cd',
+    sql: 'select from where and or not insert into values update set delete create table index join left right inner outer full on group by order having limit offset as null is in like between returning primary key foreign references distinct union all case when then else end begin commit',
+    css: 'important',
+  };
+  SYN_KW.ts = SYN_KW.js + ' interface type implements private public protected readonly declare as keyof namespace abstract satisfies never unknown any';
+  const SYN_ALIAS = { javascript: 'js', jsx: 'js', mjs: 'js', typescript: 'ts', tsx: 'ts', svelte: 'ts', vue: 'ts', python: 'py', golang: 'go', rs: 'rust', kt: 'kotlin', cpp: 'c', 'c++': 'c', h: 'c', cs: 'java', csharp: 'java', bash: 'sh', zsh: 'sh', shell: 'sh', console: 'sh', yml: 'yaml', xml: 'html', svg: 'html', tsvg: 'html', scss: 'css', patch: 'diff' };
+  const SYN_PAL = {
+    dark: { kw: '#ff7b72', str: '#a5d6ff', com: '#8b949e', num: '#79c0ff', fn: '#d2a8ff', type: '#ffa657', add: '#3fb950', del: '#f85149', meta: '#d2a8ff' },
+    light: { kw: '#cf222e', str: '#0a3069', com: '#6e7781', num: '#0550ae', fn: '#8250df', type: '#953800', add: '#1a7f37', del: '#cf222e', meta: '#8250df' },
+  };
+  const synEsc = (t) => t.replace(/[\\*`=\[]/g, (c) => '\\' + c);
+  const synTok = (t, c) => (c && !/[\]\n]/.test(t) ? '[' + t + '](' + c + ')' : synEsc(t));
+  function syntaxMarkup(src, lang, dark) {
+    lang = String(lang || '').toLowerCase(); if (lang.includes('.')) lang = lang.slice(lang.lastIndexOf('.') + 1); lang = SYN_ALIAS[lang] || lang; // a file name works too
+    const P = SYN_PAL[dark ? 'dark' : 'light'];
+    if (lang === 'diff') return src.split('\n').map((l) => synTok(l, /^\+/.test(l) ? P.add : /^-/.test(l) ? P.del : /^@@/.test(l) ? P.meta : null)).join('\n');
+    const kw = new Set((SYN_KW[lang] || (lang === 'json' || lang === 'yaml' || lang === 'html' ? '' : SYN_KW.ts)).split(' ').filter(Boolean));
+    const ci = lang === 'sql';
+    const hashCom = ['py', 'sh', 'yaml'].includes(lang), dashCom = lang === 'sql', slashCom = !['py', 'sh', 'yaml', 'sql', 'html', 'json'].includes(lang);
+    const out = []; let i = 0; const n = src.length; let plain = '';
+    const flush = () => { if (plain) { out.push(synEsc(plain)); plain = ''; } };
+    const emit = (t, c) => { flush(); out.push(t.split('\n').map((x) => synTok(x, c)).join('\n')); };
+    while (i < n) {
+      const ch = src[i], two = src.slice(i, i + 2);
+      if ((slashCom && two === '//') || (hashCom && ch === '#') || (dashCom && two === '--')) { let j = src.indexOf('\n', i); if (j < 0) j = n; emit(src.slice(i, j), P.com); i = j; continue; }
+      if ((slashCom || lang === 'css') && two === '/*') { let j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; emit(src.slice(i, j), P.com); i = j; continue; }
+      if (lang === 'html' && src.startsWith('<!--', i)) { let j = src.indexOf('-->', i + 4); j = j < 0 ? n : j + 3; emit(src.slice(i, j), P.com); i = j; continue; }
+      if (ch === '"' || ch === "'" || (ch === '`' && lang !== 'sh' && lang !== 'sql')) {
+        let j = i + 1; while (j < n && src[j] !== ch && !(src[j] === '\n' && ch !== '`')) j += src[j] === '\\' ? 2 : 1;
+        j = Math.min(n, j + 1); const t = src.slice(i, j);
+        emit(t, lang === 'json' && /^\s*:/.test(src.slice(j)) ? P.fn : P.str); i = j; continue;
+      }
+      if (lang === 'html' && ch === '<') { const m = /^<\/?[A-Za-z][\w:.-]*/.exec(src.slice(i)); if (m) { emit(m[0], P.kw); i += m[0].length; continue; } }
+      if (/[0-9]/.test(ch) && !/[\w$]/.test(src[i - 1] || '')) { const m = /^(?:0x[0-9a-f_]+|[0-9][0-9_]*(?:\.[0-9_]+)?(?:e[-+]?[0-9]+)?)[a-z]*/i.exec(src.slice(i)); emit(m[0], P.num); i += m[0].length; continue; }
+      if (/[A-Za-z_$@]/.test(ch) && !/[\w$]/.test(src[i - 1] || '')) {
+        const m = /^[A-Za-z_$@][\w$-]*/.exec(src.slice(i)); let w = m[0]; if (lang !== 'css' && lang !== 'html' && lang !== 'yaml') w = /^[A-Za-z_$@][\w$]*/.exec(w)[0];
+        const rest = src.slice(i + w.length);
+        const c = kw.has(ci ? w.toLowerCase() : w) ? P.kw
+          : lang === 'yaml' && /^\s*:/.test(rest) ? P.fn
+          : lang === 'html' && /^\s*=/.test(rest) ? P.fn
+          : lang === 'css' && /^\s*:/.test(rest) ? P.fn
+          : /^\s*\(/.test(rest) && lang !== 'html' && lang !== 'yaml' ? P.fn
+          : /^[A-Z][a-z0-9]/.test(w) && !['py', 'sh', 'sql', 'yaml', 'json', 'html', 'css'].includes(lang) ? P.type
+          : (lang === 'json' || lang === 'yaml') && /^(true|false|null)$/.test(w) ? P.kw : null;
+        if (c) emit(w, c); else plain += w;
+        i += w.length; continue;
+      }
+      plain += ch; i++;
+    }
+    flush(); return out.join('');
+  }
 
   // ───────── rich text (0.6): spans, letter spacing, split into words/letters, text on a path ─────────
   // rich="1": **bold**  *italic*  `code`  ==highlight==  [words]($accent)  (\ escapes). ls = letter spacing.
   // split="word|char|line" stagger="0.06": each unit runs the node's anims on its own clock (T0 + k·stagger),
   // with variables u (index) and u_n. path="M …" lays one line along a path (offset 0–1 slides it).
-  const isRich = (n) => n.a.rich != null || n.a.split != null || n.a.ls != null || n.a.path != null;
+  const isRich = (n) => n.a.rich != null || n.a.split != null || n.a.ls != null || n.a.path != null || (n.a.syntax != null && n.a.syntax !== '' && n.a.syntax !== '0');
   function parseRich(txt, on) {
     if (!on) return [{ t: txt, b: 0, i: 0, code: 0, hl: 0, c: null }];
     const runs = []; const st = { b: 0, i: 0, code: 0, hl: 0, c: null }; let cur = Object.assign({ t: '' }, st);
@@ -786,13 +862,13 @@
     const measure = (t, r) => { ctx.font = fontFor(r); if (hasLS) ctx.letterSpacing = ls + 'px'; return ctx.measureText(t).width + (hasLS ? 0 : ls * [...t].length); };
     ctx.save();
     const pieces = [];
-    for (const r of parseRich(txt, n.a.rich != null && n.a.rich !== '0')) for (const t of r.t.split(/(\n|[ \t]+)/)) if (t !== '') pieces.push({ t, r, nl: t === '\n', sp: /^[ \t]+$/.test(t) });
+    for (const r of parseRich(txt, (n.a.rich != null && n.a.rich !== '0') || (n.a.syntax != null && n.a.syntax !== '' && n.a.syntax !== '0'))) for (const t of r.t.split(/(\n|[ \t]+)/)) if (t !== '') pieces.push({ t, r, nl: t === '\n', sp: /^[ \t]+$/.test(t) });
     const lines = []; let cur = { pieces: [], w: 0 };
     const end = () => { while (cur.pieces.length && cur.pieces[cur.pieces.length - 1].sp) cur.w -= cur.pieces.pop().w; lines.push(cur); cur = { pieces: [], w: 0 }; };
     for (const pc of pieces) {
       if (pc.nl) { end(); continue; }
       pc.w = measure(pc.t, pc.r);
-      if (pc.sp && !cur.pieces.length) continue;
+      if (pc.sp && !cur.pieces.length && n.a.syntax == null) continue; // code keeps its indentation
       if (!pc.sp && maxw > 0 && cur.w + pc.w > maxw && cur.pieces.some((q) => !q.sp)) end();
       pc.x = cur.w; cur.pieces.push(pc); cur.w += pc.w;
     }
@@ -1257,7 +1333,7 @@
   const COMMON = ['x', 'y', 'fill', 'stroke', 'sw', 'cap', 'opacity', 'rot', 'scale', 'sx', 'sy', 'skx', 'sky', 'filter', 'shadow', 'clip', 'mask', 'blend', 'blur', 'dash', 'at', 'dur', 'when', 'only', 'repeat', 'as', 'id', 'grow'];
   const ATTRS = {
     rect: ['w', 'h', 'r', 'ax', 'ay'], circle: ['r', 'from', 'to', 'arc'], ellipse: ['rx', 'ry', 'from', 'to', 'arc'],
-    line: ['x1', 'y1', 'x2', 'y2', 'draw'], path: ['d', 'draw'], text: ['text', 'size', 'weight', 'italic', 'font', 'align', 'maxw', 'lh', 'reveal', 'rich', 'ls', 'split', 'stagger', 'path', 'offset', 'hl'],
+    line: ['x1', 'y1', 'x2', 'y2', 'draw'], path: ['d', 'draw'], text: ['text', 'size', 'weight', 'italic', 'font', 'align', 'maxw', 'lh', 'reveal', 'rich', 'ls', 'split', 'stagger', 'path', 'offset', 'hl', 'syntax'],
     image: ['src', 'w', 'h', 'r', 'ax', 'ay', 'fit'], video: ['src', 'w', 'h', 'r', 'ax', 'ay', 'fit', 'start', 'rate', 'loop', 'vol', 'poster', 'cliplen'], group: ['w', 'h', 'ax', 'ay'], use: ['ref', 'w', 'h', 'ax', 'ay'],
     row: ['w', 'h', 'ax', 'ay', 'gap', 'pad', 'align', 'justify', 'r'], col: ['w', 'h', 'ax', 'ay', 'gap', 'pad', 'align', 'justify', 'r'], grid: ['w', 'h', 'ax', 'ay', 'gap', 'pad', 'align', 'justify', 'r', 'cols'],
   };
@@ -1395,6 +1471,6 @@
     root.Path2D = class { constructor() {} moveTo() {} lineTo() {} rect() {} roundRect() {} ellipse() {} closePath() {} addPath() {} };
   }
 
-  root.TSVG = { VERSION, PKG, forOptions, duckAt, captions, needsLibs, loadLibs, flatten, serializeXML, describeLib, libUrl, lint, parse, parseXML, compile, renderFrame, sayLines, audioPlan, assetPath, defaults, combos, validate, EASE, value, makeEnv };
+  root.TSVG = { VERSION, PKG, syntaxMarkup, forOptions, duckAt, captions, needsLibs, loadLibs, flatten, serializeXML, describeLib, libUrl, lint, parse, parseXML, compile, renderFrame, sayLines, audioPlan, assetPath, defaults, combos, validate, EASE, value, makeEnv };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.TSVG;
 })(typeof window !== 'undefined' ? window : globalThis);

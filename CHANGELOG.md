@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+- Reports that show, not list: `tsvg:report` 1.1 adds `flow` (boxes + arrows with travelling packets, icons, focus), `seq` (sequence diagram: `1>2 :: POST /login`), `arch` (layers of parts with links and focus), `diff` (+/− lines), `files` (git-style changed files), `sum` (ending sentence); `code` is now syntax-highlighted with `lang`, line numbers, `hl="3-5"` focus lines and a `note`.
+- `<text syntax="ts|py|go|sql|sh|json|yaml|html|css|diff|…">` (or a file name): code coloured per token, indentation kept; same output on web and Flutter (`TSVG.syntaxMarkup`).
+- Static props: `%{p:first}`, `%{p:rest}`, `%{p:lo}`, `%{p:hi}`.
+- `tsvg new` template shows a flow and a diff; `tsvg new dir --template explain` for "how does X work" (arch → seq → code → sum).
+- The base pill caption takes rich markup.
+
 ## 0.11.0
 - Packages are now named `.tsvg.zip` (was `.tsvgz`), so every OS opens them as a zip. Same bytes: old `.tsvgz` files still open everywhere, because readers sniff the zip signature, not the name.
 - Claude Code plugin + marketplace (`/plugin install tsvg --marketplace Panth977/tsvg`), skills `tsvg`, `tech-explainer`, `codebase-explainer` (PR #1, DixitRam).
