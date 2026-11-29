@@ -1,4 +1,4 @@
-// TSVG package (.tsvgz) = a plain zip: main.tsvg at the root + the files it references.
+// TSVG package (.tsvg.zip) = a plain zip: main.tsvg at the root + the files it references.
 // Minimal reader/writer, no dependencies. Inflate uses DecompressionStream('deflate-raw')
 // in browsers, or the deflateRaw/inflateRaw functions you pass in (Node's zlib).
 (function (root) {
@@ -26,7 +26,7 @@
     const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
     let eocd = -1; for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-    if (eocd < 0) throw new Error('not a zip file (.tsvgz)');
+    if (eocd < 0) throw new Error('not a zip file (.tsvg.zip)');
     const count = v.getUint16(eocd + 10, true); let p = v.getUint32(eocd + 16, true);
     const files = new Map();
     for (let n = 0; n < count; n++) {

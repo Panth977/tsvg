@@ -72,7 +72,7 @@
 <table>
 <tr><th>Extension</th><th>What</th><th>MIME</th></tr>
 <tr><td><code>.tsvg</code></td><td>The document: UTF-8 XML, root <code>&lt;tsvg&gt;</code>. Relative paths resolve against the file's location.</td><td><code>application/tsvg+xml</code></td></tr>
-<tr><td><code>.tsvgz</code></td><td>A package: a zip with <code>main.tsvg</code> at the root plus every file it references, at the same relative paths. Entries are stored (0) or deflated (8). Paths use <code>/</code> and <span class="must">MUST NOT</span> contain <code>..</code>.</td><td><code>application/tsvg+zip</code></td></tr>
+<tr><td><code>.tsvg.zip</code></td><td>A package: a zip with <code>main.tsvg</code> at the root plus every file it references, at the same relative paths. Entries are stored (0) or deflated (8). Paths use <code>/</code> and <span class="must">MUST NOT</span> contain <code>..</code>. The extension is <code>.tsvg.zip</code> so every OS treats it as a zip; packages made before 0.11 are named <code>.tsvgz</code> (same bytes). Readers <span class="must">MUST</span> tell a package from a document by its bytes (zip signature <code>PK\x03\x04</code>), not by its name.</td><td><code>application/zip</code> (or <code>application/tsvg+zip</code>)</td></tr>
 </table>
 <p><b>Preview page (0.3.3).</b> A package <span class="must">SHOULD</span> carry <code>index.html</code> at its root (<code>tsvg pack</code> writes it). It is a small page with the document inline that loads the web player from the CDN and plays the files beside it. Unzip the package, open <code>index.html</code> in any browser, and the video plays, from <code>file://</code> or any static host, with no TSVG player installed. Engines <span class="must">MUST</span> ignore it. <code>tsvg pack --html</code> also writes one self-contained <code>.html</code> (player + package inline) that plays offline.</p>
 <p>The pair mirrors <code>.svg</code> / <code>.svgz</code>. Engines <span class="must">SHOULD</span> detect a package by its zip magic bytes (<code>PK\3\4</code>), not by extension.</p>
@@ -308,9 +308,9 @@ tsvg captions demo.tsvg --lang gu [--srt] -o gu.vtt   # the narration as WebVTT 
 tsvg watch    demo.tsvg         # live preview: reloads on every save, keeps the position, shows errors
 tsvg edit     demo.tsvg         # visual editor: click to select, drag, edit attributes / props / strings, save
 tsvg validate demo.tsvg          # parse, references, translations, voice overlaps, dry run of every variant
-tsvg info     demo.tsvgz
+tsvg info     demo.tsvg.zip
 tsvg bake     demo.tsvg          # record every &lt;say&gt; per language (Kokoro, Sarvam), write &lt;voices&gt;
-tsvg pack     demo.tsvg -o demo.tsvgz   # flattened, + captions/&lt;lang&gt;.vtt, fonts subset to the characters used, big pictures as WebP (--full: as they are)
+tsvg pack     demo.tsvg -o demo.tsvg.zip   # flattened, + captions/&lt;lang&gt;.vtt, fonts subset to the characters used, big pictures as WebP (--full: as they are)
 tsvg render   demo.tsvg -t 12 --lang gu --layout portrait -o frame.png
 tsvg export   demo.tsvg --lang gu --mix speech --layout portrait --captions -o demo.mp4
 tsvg test     [--update]         # golden frames + zip round trip</pre>

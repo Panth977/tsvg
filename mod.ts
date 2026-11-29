@@ -4,13 +4,13 @@
  * A video format that is a document: vector shapes, text, images and sound on a
  * timeline, plus viewer options (language, audio mix, theme, layout). This module
  * is the reference web engine: parser, expression language, Canvas 2D renderer,
- * validator, `.tsvgz` packages and a player with real video controls.
+ * validator, `.tsvg.zip` packages and a player with real video controls.
  *
  * @example Play a package in a page
  * ```ts
  * import { TSVGPlayer } from "jsr:@panth977/tsvg";
  * const player = new TSVGPlayer(document.getElementById("video")!);
- * await player.open("demo.tsvgz");
+ * await player.open("demo.tsvg.zip");
  * ```
  *
  * @example From a CDN, no build step
@@ -119,7 +119,7 @@ export interface TSVGCore {
   compile(src: string): (env: any) => unknown;
 }
 
-/** `.tsvgz` packages: a zip with `main.tsvg` plus the files it references. */
+/** `.tsvg.zip` packages: a zip with `main.tsvg` plus the files it references. */
 export interface TSVGZipApi {
   MAIN: string;
   read(bytes: Uint8Array | ArrayBuffer, options?: { inflateRaw?: (b: Uint8Array) => Uint8Array }): Promise<Map<string, Uint8Array>>;
@@ -152,9 +152,9 @@ export interface TSVGPlayerInstance {
   playing: boolean;
   /** Load a `.tsvg` document (XML text). */
   load(xml: string): Promise<TSVGDocument>;
-  /** Load a `.tsvgz` package. */
+  /** Load a `.tsvg.zip` package. */
   loadPackage(bytes: Uint8Array): Promise<TSVGDocument>;
-  /** Fetch and load a `.tsvg` or `.tsvgz` URL. */
+  /** Fetch and load a `.tsvg` or `.tsvg.zip` URL. */
   open(url: string): Promise<TSVGDocument>;
   play(): Promise<void>;
   pause(): void;
@@ -181,7 +181,7 @@ const g = globalThis as any;
 
 /** The engine core. */
 export const TSVG: TSVGCore = g.TSVG;
-/** `.tsvgz` package reader/writer. */
+/** `.tsvg.zip` package reader/writer. */
 export const TSVGZip: TSVGZipApi = g.TSVGZip;
 /** The web player (needs a DOM). */
 export const TSVGPlayer: TSVGPlayerClass = g.TSVGPlayer;

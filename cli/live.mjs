@@ -19,7 +19,7 @@ const TYPES = {
   '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2',
-  '.tsvg': 'application/xml; charset=utf-8', '.tsvgl': 'application/xml; charset=utf-8', '.tsvgz': 'application/zip', '.txt': 'text/plain; charset=utf-8',
+  '.tsvg': 'application/xml; charset=utf-8', '.tsvgl': 'application/xml; charset=utf-8', '.tsvgz': 'application/zip', '.zip': 'application/zip', '.txt': 'text/plain; charset=utf-8',
 };
 const REPO_DIRS = ['editor', 'web', 'libs'];
 

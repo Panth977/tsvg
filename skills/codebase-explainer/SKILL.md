@@ -23,7 +23,7 @@ Project facts live in the project, not in this skill. Service names, test accoun
 
 - Work in a **gitignored** folder of the target repo (e.g. `explainer-video/<topic>/`). Check first: `git check-ignore -v explainer-video`.
 - Never put credentials, internal URLs, client names or real user data in frames, file names or shared files. Test accounts and test devices only (ask the human which); redact the signed-in user.
-- A `.tsvgz` carries every file and the narration text: share it only where the code itself may go.
+- A `.tsvg.zip` carries every file and the narration text: share it only where the code itself may go.
 
 ## Workflow
 
@@ -34,7 +34,7 @@ Project facts live in the project, not in this skill. Service names, test accoun
 5. **Build:** `$TSVG new <work>/<topic> --style codebase-explainer` gives the worked example (made-up session cache). Replace its beats; keep its `<options>` (Oizom theme, voice). One idea per beat; earlier pieces stay as context.
 6. **Make:** `$TSVG make <file>.tsvg` → 0 errors, **0 warnings** (overlaps, text off-frame and lines longer than their beat are bugs).
 7. **Look:** read the `*.preview-*.png` sheets, then render one frame per chunk (`$TSVG render f.tsvg -t <s> --width 640`, cue times from `$TSVG captions f.tsvg`) and look at them as a montage, plus one at full size and one in `--theme oizom-dark`. Check: one blue thing per frame, the blue thing is what the caption says, nothing early, rings on the right control, logos legible, code ≥ 28 px.
-8. **Deliver:** the `.tsvgz` (or `$TSVG pack f.tsvg --html f.html` for one offline page) or `$TSVG watch f.tsvg` to watch live. An MP4 only when asked: `$TSVG export f.tsvg -o f.mp4 --width 1280` (720p). Chapters are built in (`chapter` on each beat); a series is several beats with chapters in one file, no joining.
+8. **Deliver:** the `.tsvg.zip` (or `$TSVG pack f.tsvg --html f.html` for one offline page) or `$TSVG watch f.tsvg` to watch live. An MP4 only when asked: `$TSVG export f.tsvg -o f.mp4 --width 1280` (720p). Chapters are built in (`chapter` on each beat); a series is several beats with chapters in one file, no joining.
 
 ## Narration rules
 

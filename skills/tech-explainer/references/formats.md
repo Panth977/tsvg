@@ -39,7 +39,7 @@ Reels / Shorts / TikTok draw their own buttons over the video: the right edge (x
 
 ## Exporting for each platform
 
-The `.tsvgz` plays in the TSVG player with every layout inside. For platforms that need an mp4:
+The `.tsvg.zip` plays in the TSVG player with every layout inside. For platforms that need an mp4:
 
 ```sh
 $TSVG export video.tsvg --layout portrait  --fps 30 -o reel.mp4        # Reels / Shorts / TikTok

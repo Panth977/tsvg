@@ -3,18 +3,18 @@
 //   tsvg new      <dir> [--style id]             start a video from the report template or a style (tsvg styles)
 //   tsvg check    <file> [--fast]                compiler: errors with line numbers, typos, off-frame/overlapping text
 //   tsvg preview  <file>                         contact sheet PNG per layout (every scene + its narration)
-//   tsvg make     <file.tsvg>                    check → bake voices → check → preview sheets → pack .tsvgz (one step)
+//   tsvg make     <file.tsvg>                    check → bake voices → check → preview sheets → pack .tsvg.zip (one step)
 //   tsvg styles                                  list the 62 style templates
 //   tsvg lib [name]                              the built-in libraries; with a name: its components and props
 //   tsvg icons [word]                            icon names in tsvg:icons
 //   tsvg captions <file> [--lang gu] [--srt] [-o out.vtt]   the narration as WebVTT / SRT
 //   tsvg watch    <file.tsvg> [--port 4390]      live preview: reloads on every save, keeps the position, shows errors
 //   tsvg edit     <file.tsvg> [--port 4391]      visual editor: click, drag, edit attributes/props/strings, save
-//   tsvg validate <file.tsvg|.tsvgz>             static checks + dry run of every variant
+//   tsvg validate <file.tsvg|.tsvg.zip>           static checks + dry run of every variant
 //   tsvg info     <file>                         duration, options, chapters, voices
-//   tsvg pack     <file.tsvg> [-o out.tsvgz] [--html [out.html]] [--no-preview]
+//   tsvg pack     <file.tsvg> [-o out.tsvg.zip] [--html [out.html]] [--no-preview]
 //                                                zip the document with its files (+ index.html preview); --html: one offline page
-//   tsvg unpack   <file.tsvgz> [-o dir]
+//   tsvg unpack   <file.tsvg.zip> [-o dir]
 //   tsvg bake     <file.tsvg> [--tts gu=sarvam:shubh] [--only en,gu] [--force]
 //                                                record every <say> line per language, write <voices>
 //   tsvg render   <file> -t 3.5 [-o frame.png] [--width 960] [--layout portrait] [--lang gu …]
@@ -49,7 +49,7 @@ for (let i = 0; i < argv.length; i++) {
 const flag = (k, d) => (flags[k] ? flags[k][flags[k].length - 1] : d);
 const die = (m) => { console.error('tsvg: ' + m); process.exit(1); };
 
-// ───────── sources: a .tsvg file next to its files, or a .tsvgz package ─────────
+// ───────── sources: a .tsvg file next to its files, or a .tsvg.zip package (old name .tsvgz: same bytes, still opens) ─────────
 async function openSource(file) {
   if (!file) die('missing file');
   const abs = resolve(file); if (!existsSync(abs)) die('no such file: ' + file);
@@ -149,13 +149,13 @@ const cmds = {
     }
     // every package carries index.html: unzip it and open the page to preview without a player
     if (!flag('no-preview')) entries.push({ path: 'index.html', data: previewHtml(mainXml, doc, {}) });
-    const out = flag('o', src.path.replace(/\.tsvg$/, '') + '.tsvgz'); mkdirSync(dirname(resolve(out)), { recursive: true });
+    const out = flag('o', src.path.replace(/\.tsvg$/, '') + '.tsvg.zip'); mkdirSync(dirname(resolve(out)), { recursive: true });
     const bytes = Zip.write(entries, { deflateRaw });
     writeFileSync(out, bytes); console.log(`${out} · ${entries.length} files · ${(bytes.length / 1024).toFixed(0)} KB`);
   },
   async unpack() {
-    const src = await openSource(pos[0]); if (src.kind !== 'zip') die('unpack takes a .tsvgz');
-    const out = resolve(flag('o', src.path.replace(/\.tsvgz$/, '')));
+    const src = await openSource(pos[0]); if (src.kind !== 'zip') die('unpack takes a .tsvg.zip');
+    const out = resolve(flag('o', src.path.replace(/\.(tsvg\.zip|tsvgz|zip)$/, '')));
     for (const p of src.list()) { if (p.includes('..')) die('unsafe path in package: ' + p); const f = join(out, p); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, src.get(p)); }
     console.log(out);
   },
@@ -313,7 +313,7 @@ async function writeSheets(src, doc, page, base) {
 async function preview() {
   const src = await openSource(pos[0]); const doc = TSVG.parse(src.xml);
   const { b, page } = await browser(src);
-  const outs = await writeSheets(src, doc, page, flag('o', src.path.replace(/\.tsvgz?$/, '') + '.preview.png'));
+  const outs = await writeSheets(src, doc, page, flag('o', src.path.replace(/\.tsvg(\.zip|z)?$/, '') + '.preview.png'));
   await b.close(); for (const f of outs) console.log(f);
   for (const l of TSVG.sayLines(doc, optsFromFlags(doc))) console.log(`  ${l.start.toFixed(1).padStart(5)}s  ${l.text}`);
 }
@@ -328,8 +328,8 @@ async function make() {
   const src = await openSource(pos[0]); const { b, page } = await browser(src);
   r = await runCheck(src, { page }); printIssues(r);
   if (r.errors.length) { await b.close(); die(`${r.errors.length} error(s): fix them and run make again`); }
-  const base = flag('o', src.path.replace(/\.tsvg$/, '') + '.tsvgz');
-  const sheets = await writeSheets(src, r.doc, page, base.replace(/\.tsvgz$/, '') + '.preview.png'); await b.close();
+  const base = flag('o', src.path.replace(/\.tsvg$/, '') + '.tsvg.zip');
+  const sheets = await writeSheets(src, r.doc, page, base.replace(/\.(tsvg\.zip|tsvgz|zip)$/, '') + '.preview.png'); await b.close();
   flags.o = [base]; await cmds.pack();
   console.log(`\nmade in ${((Date.now() - t0) / 1000).toFixed(0)}s · ${r.warnings.length} warning(s)`);
   console.log('look at:  ' + sheets.join('  '));
@@ -375,7 +375,7 @@ function previewHtml(xml, doc, { pkg }) {
 
 // ───────── bake: record every <say> line per language ─────────
 async function bake() {
-  const src = await openSource(pos[0]); if (src.kind !== 'file') die('bake works on a .tsvg file (unpack a .tsvgz first)');
+  const src = await openSource(pos[0]); if (src.kind !== 'file') die('bake works on a .tsvg file (unpack a .tsvg.zip first)');
   const doc = TSVG.parse(src.xml);
   const langOpt = doc.options.find((o) => o.id === 'lang');
   let langs = langOpt ? langOpt.choices.map((c) => c.id) : ['en'];
@@ -619,7 +619,7 @@ async function exportMp4() {
   const src = await openSource(pos[0]); const doc0 = TSVG.parse(src.xml);
   const L = layoutOf(doc0); const opts = optsFromFlags(doc0); const fps = +flag('fps', 30); const doc = TSVG.forOptions(doc0, opts);
   const width = +flag('width', L.w) & ~1; const height = Math.round((width * L.h) / L.w) & ~1;
-  const out = resolve(flag('o', basename(src.path).replace(/\.tsvgz?$/, '') + '-' + Object.values(opts).join('-') + '-' + L.id + '.mp4'));
+  const out = resolve(flag('o', basename(src.path).replace(/\.tsvg(\.zip|z)?$/, '') + '-' + Object.values(opts).join('-') + '-' + L.id + '.mp4'));
   const tmp = join(dirname(out), '.tsvg-export-' + process.pid); mkdirSync(tmp, { recursive: true });
   const n = Math.ceil(doc.duration * fps); const video = join(tmp, 'video.mp4');
   console.log(`export: ${n} frames · ${width}×${height} @ ${fps} fps · ${JSON.stringify(opts)} · ${L.id}`);
@@ -693,7 +693,7 @@ async function test() {
 
 function serve() {
   const dir = resolve(pos[0] || ROOT); const port = +flag('port', 4380);
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ttf': 'font/ttf', '.tsvg': 'application/xml', '.tsvgz': 'application/zip', '.mp4': 'video/mp4' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ttf': 'font/ttf', '.tsvg': 'application/xml', '.tsvgz': 'application/zip', '.zip': 'application/zip', '.mp4': 'video/mp4' };
   createServer((q, s) => {
     let p = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!p.startsWith(dir)) { s.writeHead(403); return s.end(); }
     if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html');

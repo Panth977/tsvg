@@ -122,7 +122,7 @@
   .err{position:absolute;left:12px;top:12px;right:12px;color:#ff6b6b;font:13px ui-monospace,monospace;pointer-events:none}`;
 
   class Player {
-    // files: { path → URL } (e.g. blob URLs from a .tsvgz); base: URL the relative paths resolve against;
+    // files: { path → URL } (e.g. blob URLs from a .tsvg.zip); base: URL the relative paths resolve against;
     // controls: false draws frames only (posters, thumbnails)
     constructor(host, { files = {}, base, onOptions, controls = true } = {}) {
       if (!document.getElementById('tsvgp-css')) { const st = document.createElement('style'); st.id = 'tsvgp-css'; st.textContent = HOST_CSS; document.head.appendChild(st); }
@@ -231,7 +231,7 @@
         return el.readyState >= 2 ? el : null;
       } };
     }
-    // .tsvgz bytes (or a URL to .tsvg / .tsvgz)
+    // .tsvg.zip bytes (or a URL to .tsvg / .tsvg.zip)
     async loadPackage(bytes) {
       const files = await root.TSVGZip.read(bytes);
       for (const u of Object.values(this.files)) if (String(u).startsWith('blob:')) URL.revokeObjectURL(u);

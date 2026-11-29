@@ -24,7 +24,7 @@ void main() {
       final tmp = Directory.systemTemp.createTempSync('tsvg-pack');
       try {
         Future<(TsvgDoc, TsvgMedia, Map<String, Uint8List>)> pack(String name, List<String> flags) async {
-          final out = '${tmp.path}/$name.tsvgz';
+          final out = '${tmp.path}/$name.tsvg.zip';
           final r = await Process.run('node', [
             '$repo/cli/tsvg.mjs',
             'pack',

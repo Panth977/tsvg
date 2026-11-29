@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Packages are now named `.tsvg.zip` (was `.tsvgz`), so every OS opens them as a zip. Same bytes: old `.tsvgz` files still open everywhere, because readers sniff the zip signature, not the name.
+- Claude Code plugin + marketplace (`/plugin install tsvg --marketplace Panth977/tsvg`), skills `tsvg`, `tech-explainer`, `codebase-explainer` (PR #1, DixitRam).
+- `tsvg:tech` library and the `tech-explainer` / `codebase-explainer` styles (62 styles).
+- Engine: a library's functions are callable in expressions (`=tx:on(a, b)`); per-word `fill` on split text (web + Flutter).
+- Player: Voice menu and first-play voice picker. Lines without clips can be voiced in the browser with Kokoro or tiny-voca, or read by a browser voice.
+- `dist/` builds the npm package for claude.ai artifacts (`tsvg.js`, `tsvg-libs.js`) and a claude.ai skill zip.
+
 ## 0.10.0
 - `tsvg watch <file>`: live preview that reloads on every save, keeps the position, shows errors with source lines.
 - `tsvg edit <file>` and `editor/`: visual editor. Click to select, drag to move, edit attributes, component props and strings, save.

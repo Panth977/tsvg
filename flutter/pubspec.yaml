@@ -1,7 +1,7 @@
 name: tsvg
 description: >-
   TSVG (Timeseries Scalable Vector Graphics) engine for Dart and Flutter:
-  parser, expression language, timeline, audio plan, .tsvgz packages, a
+  parser, expression language, timeline, audio plan, .tsvg.zip packages, a
   CustomPainter renderer and a video player widget.
 version: 0.1.0
 publish_to: none

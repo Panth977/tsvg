@@ -30,7 +30,7 @@
 | Path | What |
 | --- | --- |
 | [`spec/index.html`](spec/index.html) | The specification (TSVG 0.1 draft) |
-| [`web/`](web) | Reference engine: `tsvg-core.js` (parser, expression language, renderer, validator), `tsvg-player.js` (player with controls and an audio mixer), `tsvg-zip.js` (`.tsvgz` packages). No dependencies. |
+| [`web/`](web) | Reference engine: `tsvg-core.js` (parser, expression language, renderer, validator), `tsvg-player.js` (player with controls and an audio mixer), `tsvg-zip.js` (`.tsvg.zip` packages). No dependencies. |
 | [`cli/tsvg.mjs`](cli/tsvg.mjs) | `validate`, `info`, `pack`, `unpack`, `bake` (TTS per language), `render` (PNG), `export` (MP4), `test` (golden frames), `serve` |
 | [`flutter/`](flutter) | Flutter engine and player widget |
 | [`playground/`](playground) | Edit a TSVG and watch it play |
@@ -46,7 +46,7 @@
 ```sh
 tsvg new my-report                 # report template on the tsvg:report library: edit the props of 5 lines
 tsvg check my-report/my-report.tsvg  # compiler: errors with line numbers + "did you mean", off-frame / overlapping text
-tsvg make  my-report/my-report.tsvg  # check → bake voices → contact sheets (one PNG per layout) → my-report.tsvgz
+tsvg make  my-report/my-report.tsvg  # check → bake voices → contact sheets (one PNG per layout) → my-report.tsvg.zip
 tsvg lib report                    # the components of a library, one line each
 tsvg styles                        # 62 style templates; tsvg new <dir> --style <id>
 ```
@@ -160,7 +160,7 @@ npm install                                   # playwright-core, for render/expo
 node cli/tsvg.mjs serve .                     # http://127.0.0.1:4380/playground/ and /spec/
 node cli/tsvg.mjs validate examples/demo/demo.tsvg
 node cli/tsvg.mjs render examples/demo/demo.tsvg -t 30 --lang gu --layout portrait -o frame.png
-node cli/tsvg.mjs pack examples/demo/demo.tsvg -o demo.tsvgz                 # the .tsvgz carries index.html: unzip, open it, it plays
+node cli/tsvg.mjs pack examples/demo/demo.tsvg -o demo.tsvg.zip                 # the .tsvg.zip carries index.html: unzip, open it, it plays
 node cli/tsvg.mjs pack examples/demo/demo.tsvg --html demo.html          # one offline page, plays in any browser
 node cli/tsvg.mjs export examples/demo/demo.tsvg --lang gu --layout portrait --captions -o demo.mp4
 npm test
@@ -185,7 +185,7 @@ Embed the player:
 ```html
 <script src="web/tsvg-core.js"></script><script src="web/tsvg-zip.js"></script><script src="web/tsvg-player.js"></script>
 <div id="v" style="width:960px;aspect-ratio:16/9"></div>
-<script>new TSVGPlayer(document.getElementById('v')).open('demo.tsvgz');</script>
+<script>new TSVGPlayer(document.getElementById('v')).open('demo.tsvg.zip');</script>
 ```
 
 ## Style gallery

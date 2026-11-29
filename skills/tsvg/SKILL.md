@@ -1,6 +1,6 @@
 ---
 name: tsvg
-description: Make a video as a TSVG document (.tsvg XML, packed as .tsvgz) that a player draws live, with no rendering to mp4 and no encoding. Use when the user asks for a TSVG, a .tsvg/.tsvgz file, or a lightweight narrated video, explainer, report, demo or animation that should play directly instead of being rendered; also when editing or fixing an existing .tsvg file. First picks the style that fits the content (tech explainer, codebase explainer, one of 62 catalog styles such as whiteboard, documentary, infographic or news, or an original look researched online), then builds it with tsvg new → edit the XML → tsvg check → tsvg make.
+description: Make a video as a TSVG document (.tsvg XML, packed as .tsvg.zip) that a player draws live, with no rendering to mp4 and no encoding. Use when the user asks for a TSVG, a .tsvg/.tsvg.zip file, or a lightweight narrated video, explainer, report, demo or animation that should play directly instead of being rendered; also when editing or fixing an existing .tsvg file. First picks the style that fits the content (tech explainer, codebase explainer, one of 62 catalog styles such as whiteboard, documentary, infographic or news, or an original look researched online), then builds it with tsvg new → edit the XML → tsvg check → tsvg make.
 ---
 
 # TSVG: videos without rendering
@@ -41,14 +41,14 @@ $TSVG styles                             # 62 hand-written style templates (prod
 $TSVG new  out/my-video --style <id>     # start from one of them
 #   edit out/my-video/my-video.tsvg
 $TSVG check out/my-video/my-video.tsvg   # compiler: errors as file:line + "did you mean"; off-frame and overlapping text
-$TSVG make  out/my-video/my-video.tsvg   # check → bake voices → check → preview sheets → my-video.tsvgz
+$TSVG make  out/my-video/my-video.tsvg   # check → bake voices → check → preview sheets → my-video.tsvg.zip
 ```
 - **Libraries first: write props, not shapes.** The report template is `<import src="tsvg:report" as="r" key="KEY"/>` then one `<r:title|list|shot …/>` per scene, each with a `say`. `$TSVG lib` lists the libraries; `$TSVG lib report` / `$TSVG lib explainer` list their components and props (report: `title list shot stat compare code`; explainer: `title point chapter steps stat quote picture versus outro`). Lists: `items="a | b :: detail | c"`. Hand-written shapes only for what no component covers.
 - **Codebase explainers** for a dev team (how a feature really works, file:line facts, real UI, the rows each step writes, an honest ending; Oizom paper / editor-dark): use the **codebase-explainer** skill (same `tsvg:tech` library, wide stage).
 - **Tech explainers** ("why does X…", "how does X work", news explained; YouTube 16:9, Reels/Shorts 9:16, LinkedIn 1:1 from one document; green word-by-word captions, logo tiles, isometric props): use the **tech-explainer** skill and the `tsvg:tech` library.
 - `make` stops on errors. Fix what `check` prints and run again. Treat warnings as bugs too: text off the frame, overlapping text, a narration line longer than its scene.
 - **Look at the printed `*.preview*.png` contact sheets** (one per layout: every scene plus its narration) with the Read tool before you call it done. Don't render single frames one by one; use `$TSVG render file -t 12 -o f.png` only to inspect one moment.
-- Output: the `.tsvgz` (a zip carrying `index.html`; unzip and open it, it plays). For one self-contained page that plays offline in any browser: `$TSVG pack file.tsvg --html out.html`. Live preview while editing: `$TSVG serve <dir>` then open the `index.html` or the playground.
+- Output: the `.tsvg.zip` (a zip carrying `index.html`; unzip and open it, it plays). For one self-contained page that plays offline in any browser: `$TSVG pack file.tsvg --html out.html`. Live preview while editing: `$TSVG serve <dir>` then open the `index.html` or the playground.
 - For a person editing by hand: `$TSVG watch x.tsvg` (live preview, reloads on save) or `$TSVG edit x.tsvg` (visual editor). Packs carry captions (`captions/<lang>.vtt`) and are size-optimised by default.
 - Other commands: `info` (duration, options, chapters, voices), `captions` (WebVTT/SRT), `icons <word>`, `validate`, `unpack`, `bake`, `export` (mp4, only on request).
 

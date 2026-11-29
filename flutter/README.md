@@ -14,7 +14,7 @@ lib/
                         path_data.dart canvas.dart (backend interface) render.dart audio.dart source.dart validate.dart
   src/flutter/          painter.dart (Canvas backend, CustomPainter, offscreen render) media.dart (fonts, images, posters)
                         player.dart (controller + widget) audio_engine.dart video.dart (<video> overlays) loader.dart
-example/                app that plays assets/demo.tsvgz (macOS, web, Android, iOS)
+example/                app that plays assets/demo.tsvg.zip (macOS, web, Android, iOS)
 test/                   core_test (unit + cross-check against the JS engine), player_test, golden_test (vs web goldens),
                         styles_smoke_test (the 60 examples/styles videos), video_test (posters, clip nodes, overlay sync)
 ```
@@ -24,8 +24,8 @@ test/                   core_test (unit + cross-check against the JS engine), pl
 ```dart
 import 'package:tsvg/tsvg.dart';
 
-// a .tsvgz in the asset bundle (or a .tsvg next to its files in assets/)
-final source = await openTsvgAsset('assets/demo.tsvgz');
+// a .tsvg.zip in the asset bundle (or a .tsvg next to its files in assets/)
+final source = await openTsvgAsset('assets/demo.tsvg.zip');
 
 // a ready-made player
 TsvgPlayer(source: source, autoplay: true, options: {'lang': 'gu'}, onOptions: print);
@@ -56,12 +56,12 @@ final doc = parseTsvg(xml);
 sayLines(doc, opts);        // captions + clips for an option set
 audioPlan(doc, opts);       // bus gains + clips
 validate(xml, has: (p) => files.containsKey(p));   // same checks + dry run as the reference
-packageSource(zipBytes);    // .tsvgz → TsvgSource; writeZip(files) to make one
+packageSource(zipBytes);    // .tsvg.zip → TsvgSource; writeZip(files) to make one
 renderFrame(myCanvas, doc, t, opts, layout);       // any backend implementing TsvgCanvas
 ```
 
 On dart:io platforms `openTsvgFile(path)` (from `package:tsvg/tsvg_io.dart`) opens a
-`.tsvg` next to its files or a `.tsvgz`.
+`.tsvg` next to its files or a `.tsvg.zip`.
 
 ## Supported (same behaviour as tsvg-core.js)
 
@@ -113,7 +113,7 @@ On dart:io platforms `openTsvgFile(path)` (from `package:tsvg/tsvg_io.dart`) ope
   backend for a frame (`TsvgCanvas.videoFrame`); the Flutter canvas reports the node instead and draws the
   **poster** (`tsvg pack` adds one per clip), else a grey box. Offscreen renders and goldens therefore show posters.
 - **Audio plan**: `<music>`, `<sfx>`, `<say>` with `<voices>` (`say|lang`), `src.<lang>`, `speak`, `when`, `<mix>` bus gains.
-- **Packages**: `.tsvgz` read/write (package:archive).
+- **Packages**: `.tsvg.zip` read/write (package:archive).
 - **validate()**: the reference's static checks, overlap/past-end warnings, and the dry run of every layout × option set.
 
 ## Player

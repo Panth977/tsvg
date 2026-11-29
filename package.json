@@ -22,7 +22,7 @@
     "test": "node tests/unit.mjs && node cli/tsvg.mjs test",
     "test:update": "node cli/tsvg.mjs test --update",
     "validate": "node cli/tsvg.mjs validate examples/demo/demo.tsvg",
-    "pack": "node cli/tsvg.mjs pack examples/demo/demo.tsvg -o dist/demo.tsvgz",
+    "pack": "node cli/tsvg.mjs pack examples/demo/demo.tsvg -o dist/demo.tsvg.zip",
     "playground": "node playground/build.mjs",
     "docs": "node cli/tsvg.mjs serve .",
     "build": "node scripts/build-dist.mjs",

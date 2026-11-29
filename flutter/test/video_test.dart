@@ -56,7 +56,7 @@ class FakeVideoPlatform extends VideoPlayerPlatform {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final out = Directory('test/out')..createSync(recursive: true);
-  final pkg = '${out.path}/video.tsvgz';
+  final pkg = '${out.path}/video.tsvg.zip';
 
   setUpAll(() {
     final r = Process.runSync('node', ['$repo/cli/tsvg.mjs', 'pack', '$repo/examples/video/video.tsvg', '-o', pkg, '--no-preview']);

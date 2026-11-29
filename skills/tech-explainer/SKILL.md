@@ -26,7 +26,7 @@ Use the **tsvg** skill for the CLI (`TSVG=…`, `npm install`, Chrome, Kokoro vo
 5. **Build:** `$TSVG new out/<slug> --style tech-explainer` gives the worked example; replace its beats. One `<tx:beat>` per beat. Use a recipe where it fits, adapt or combine them, or draw something new; adjacent beats should look different.
 6. **Make:** `$TSVG make out/<slug>/<slug>.tsvg` → 0 errors, **0 warnings**.
 7. **Check:** read all three `*.preview-*.png`, then render 10–16 moments across the video (`$TSVG render f.tsvg -t <s> --width 360 --layout portrait`) and look at them as one montage (`magick montage`). Every frame: one green focus, matching its caption; nothing early; nothing overlapping; nothing under the caption.
-8. **Deliver:** the `.tsvgz`, the post text (`story.md` §5), and mp4s only if asked (`formats.md`).
+8. **Deliver:** the `.tsvg.zip`, the post text (`story.md` §5), and mp4s only if asked (`formats.md`).
 
 ## The document
 
