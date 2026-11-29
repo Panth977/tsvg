@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.1
+- `r:flow` with 5 boxes: arrow labels move above the boxes instead of being squeezed between them.
+
 ## 0.12.0
 - Reports that show, not list: `tsvg:report` 1.1 adds `flow` (boxes + arrows with travelling packets, icons, focus), `seq` (sequence diagram: `1>2 :: POST /login`), `arch` (layers of parts with links and focus), `diff` (+/− lines), `files` (git-style changed files), `sum` (ending sentence); `code` is now syntax-highlighted with `lang`, line numbers, `hl="3-5"` focus lines and a `note`.
 - `<text syntax="ts|py|go|sql|sh|json|yaml|html|css|diff|…">` (or a file name): code coloured per token, indentation kept; same output on web and Flutter (`TSVG.syntaxMarkup`).
