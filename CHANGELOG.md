@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2
+- Faster playback of screenshots with shadows: an opaque picture's shadow is drawn as the shadow of its rectangle (analytic blur) instead of blurring the whole picture every frame. Same pixels; screenshot frames paint 2.5–3× faster when the browser draws the canvas on the CPU.
+- Player: the canvas never has more than 1.5 pixels per layout unit (more when zoomed). A 1920×1080 video full-screen on a Retina screen paints 2880 instead of 3456 pixels across (about 30% fewer per frame) with no visible difference.
+
 ## 0.12.1
 - `r:flow` with 5 boxes: arrow labels move above the boxes instead of being squeezed between them.
 

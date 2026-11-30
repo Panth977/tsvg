@@ -53,7 +53,7 @@
   // symbols, gradients, fns) and document defaults. <r:title text="…"/> expands a component with props.
   // Expansion is static and happens before parse: flatten() turns a document with imports into plain TSVG
   // (packages carry the flattened main.tsvg, so every player plays them). Local components live in <defs>.
-  const PKG = '0.12.1'; // package version: tsvg:<lib> resolves to this release's libs on jsr.io
+  const PKG = '0.12.2'; // package version: tsvg:<lib> resolves to this release's libs on jsr.io
   const HEAD = ['layouts', 'options', 'mixes', 'themes', 'strings', 'defs', 'assets', 'music', 'backdrop', 'overlay'];
   const BUILTIN = new Set(['tsvg', 'layouts', 'layout', 'options', 'option', 'choice', 'mixes', 'mix', 'themes', 'theme', 'strings', 's', 'defs', 'fn', 'symbol', 'linear', 'radial', 'stop', 'clip', 'mask', 'data', 'assets', 'asset', 'font', 'voices', 'voice', 'music', 'backdrop', 'overlay', 'timeline', 'scene', 'say', 'sfx', 'anim', 'keys', 'rect', 'circle', 'ellipse', 'line', 'path', 'text', 'image', 'group', 'use', 'import', 'component', 'prop', 'slot', 'each', 'if']);
   const needsLibs = (xml) => /<(import|component|dict)\b/.test(xml);
@@ -1180,8 +1180,8 @@
         if (r > 0) { const p = new Path2D(); p.roundRect(x, y, w, h, r); ctx.clip(p); }
         if (img && img.complete !== false && (img.naturalWidth !== 0 || img.width)) { // a broken image draws the grey box
           const fit = P('fit', 'cover'); const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-          if (fit === 'fill' || !iw) ctx.drawImage(img, x, y, w, h);
-          else { const k = fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih); const dw = iw * k, dh = ih * k; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); ctx.restore(); }
+          if (fit === 'fill' || !iw) drawImageFast(ctx, img, x, y, w, h);
+          else { const k = fit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih); const dw = iw * k, dh = ih * k; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); drawImageFast(ctx, img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); ctx.restore(); }
         } else { ctx.fillStyle = '#8884'; ctx.fillRect(x, y, w, h); }
         break;
       }
@@ -1197,6 +1197,33 @@
       if (name === 'blur') return 'blur(' + (+v * k).toFixed(2) + 'px)';
       return name + '(' + v + ')';
     });
+  }
+  // drawImage with a shadow blurs the whole picture's alpha every frame: on a large screenshot that is the most
+  // expensive thing a frame draws (tens of ms when the browser paints the canvas on the CPU). An opaque picture's
+  // shadow is the shadow of its rectangle, which canvases blur analytically: draw that (the rectangle itself far off
+  // the canvas, its shadow offset back into place), then the picture without a shadow. Same pixels, a fraction of the work.
+  const OPAQUE = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function opaqueImage(img) {
+    if (!OPAQUE || typeof document === 'undefined' || !(typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement)) return false;
+    let o = OPAQUE.get(img); if (o != null) return o;
+    o = false;
+    try {
+      const n = 24; const c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data; o = true;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 255) { o = false; break; }
+    } catch (e) { o = false; } // a cross-origin picture cannot be read: keep the exact path
+    OPAQUE.set(img, o); return o;
+  }
+  function drawImageFast(ctx, img, x, y, w, h) {
+    const blur = ctx.shadowBlur || 0, ox = ctx.shadowOffsetX || 0, oy = ctx.shadowOffsetY || 0;
+    const sc = String(ctx.shadowColor || ''); const shadowed = (blur > 0 || ox || oy) && sc && sc !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/.test(sc);
+    if (!shadowed || !ctx.getTransform || !ctx.canvas || !opaqueImage(img)) { ctx.drawImage(img, x, y, w, h); return; }
+    const m = ctx.getTransform(); const det = m.a * m.d - m.b * m.c;
+    if (!det) { ctx.drawImage(img, x, y, w, h); return; }
+    const D = 2 * (ctx.canvas.width + ctx.canvas.height) + 4 * blur + 1000; // device pixels: far outside the canvas
+    const ux = (m.d * D) / det, uy = (-m.b * D) / det; // that distance in user space
+    ctx.save(); ctx.shadowOffsetX = ox + D; ctx.fillStyle = '#000'; ctx.fillRect(x - ux, y - uy, w, h); ctx.restore();
+    const keep = ctx.shadowColor; ctx.shadowColor = 'transparent'; ctx.drawImage(img, x, y, w, h); ctx.shadowColor = keep;
   }
   // a picture (image, video element, canvas) fitted into a box; a grey box while it isn't ready
   function drawPicture(ctx, img, x, y, w, h, fit) {

@@ -121,6 +121,7 @@
   .narrow.menu-open .menu-bg{background:#0006}
   .err{position:absolute;left:12px;top:12px;right:12px;color:#ff6b6b;font:13px ui-monospace,monospace;pointer-events:none}`;
 
+  const MAX_DENSITY = 1.5; // canvas pixels per layout unit (before zoom), see draw()
   class Player {
     // files: { path → URL } (e.g. blob URLs from a .tsvg.zip); base: URL the relative paths resolve against;
     // controls: false draws frames only (posters, thumbnails)
@@ -477,9 +478,12 @@
 
     draw() {
       if (!this.doc) return;
-      const dpr = root.devicePixelRatio || 1; const W = this.el.clientWidth, H = this.el.clientHeight;
+      const W = this.el.clientWidth, H = this.el.clientHeight; const L = this.layout(); const ctx = this.ctx;
+      // never more than MAX_DENSITY canvas pixels per layout unit: a 1920-wide video on a 3456-pixel Retina screen
+      // would paint 3.2× the pixels the document has, for no visible gain (and every frame pays for them)
+      const fitK = Math.min(W / L.w, H / L.h) || 1;
+      const dpr = Math.max(1, Math.min(root.devicePixelRatio || 1, (MAX_DENSITY * Math.max(1, this.zoom)) / fitK));
       if (this.canvas.width !== Math.round(W * dpr) || this.canvas.height !== Math.round(H * dpr)) { this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr); }
-      const L = this.layout(); const ctx = this.ctx;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       const s = Math.min(W / L.w, H / L.h) * dpr * this.zoom;
       const ox = (W * dpr - L.w * s) / 2 + this.panX * dpr, oy = (H * dpr - L.h * s) / 2 + this.panY * dpr;
