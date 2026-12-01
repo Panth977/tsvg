@@ -67,7 +67,10 @@ TSVG (Timeseries Scalable Vector Graphics) player as plain scripts. Spec and too
 const sk = root + 'dist/skill/tsvg-video/'; rmSync(root + 'dist/skill', { recursive: true, force: true });
 const put = (p, data) => { mkdirSync(dirname(sk + p), { recursive: true }); writeFileSync(sk + p, data); };
 const rd = (p) => readFileSync(root + p, 'utf8');
-put('SKILL.md', rd('web-skill/SKILL.md').replaceAll('__VERSION__', NPM));
+// the TaskManager themes, copied from tsvg:tech so the skill's inline block never drifts from the library
+const tmThemes = (rd('libs/tech/tech.tsvgl').match(/<theme id="tm(?:-dark)?"[\s\S]*?\/>/g) || []).map((t) => '  ' + t.replace(/\n\s+/g, '\n         ')).join('\n');
+if (!tmThemes.includes('id="tm-dark"')) throw new Error('build-dist: tsvg:tech has no tm / tm-dark themes');
+put('SKILL.md', rd('web-skill/SKILL.md').replaceAll('__VERSION__', NPM).replace('__TM_THEMES__', tmThemes));
 put('scripts/check.mjs', rd('web-skill/scripts/check.mjs'));
 put('scripts/tsvg-core.js', rd('web/tsvg-core.js'));
 for (const u of Object.keys(files)) if (u.endsWith('.tsvgl')) put('scripts/libs/' + u.slice(base.length), files[u]);

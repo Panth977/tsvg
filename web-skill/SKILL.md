@@ -36,6 +36,21 @@ The video is one TSVG XML document inside a small HTML artifact. The artifact lo
 ```
    Keep both script tags at this exact version: `tsvg-libs.js` carries the built-in libraries (`tsvg:tech`, `tsvg:icons`, `tsvg:report`, `tsvg:explainer`, `tsvg:charts`, `tsvg:fx`) and their fonts. Then tell the user in one or two lines what the video covers and that they press play: on first play the player says how the narration will sound (browser voice) and, where the page can download, offers a natural voice; captions always show.
 
+## TaskManager colours (tech and codebase explainers)
+
+When the user asks for the TaskManager look, their brand, or "our colours" (or their earlier videos used it), give the `tsvg:tech` video this theme: warm paper, near-black ink, TaskManager indigo as the one focus colour, and a matching dark mode. Put both blocks right after the `<import …/>` lines; the document's own themes are merged with the library's by id, and its theme option replaces the library's.
+
+```xml
+<options>
+  <option id="theme" label="Theme" default="tm"><choice id="tm" label="TaskManager"/><choice id="tm-dark" label="TaskManager dark"/></option>
+</options>
+<themes>
+__TM_THEMES__
+</themes>
+```
+
+For a team report or a codebase explainer in this look, author on the wide stage (`stage="wide"` on every `tx:beat`, 1920×1080) and keep only the landscape layout: `<layouts><layout id="landscape" w="1920" h="1080"/></layouts>`.
+
 ## What works inside an artifact (and what doesn't)
 
 The artifact sandbox blocks every network request except scripts from cdn.jsdelivr.net/npm. So:
