@@ -33,7 +33,7 @@
   <options>
     <option id="lang" label="Language" default="en"><choice id="en" label="English" tts="kokoro:am_michael"/></option>
     <option id="mix" label="Audio" default="full"><choice id="full" label="Voice + music"/><choice id="speech" label="Speech only"/></option>
-    <option id="theme" label="Theme" default="paper"><choice id="paper" label="Paper"/><choice id="oizom" label="Oizom paper"/><choice id="oizom-dark" label="Editor dark"/></option>
+    <option id="theme" label="Theme" default="paper"><choice id="paper" label="Paper"/><choice id="oizom" label="Oizom paper"/><choice id="oizom-dark" label="Editor dark"/><choice id="tm" label="TaskManager"/><choice id="tm-dark" label="TaskManager dark"/></option>
   </options>
   <mixes>
     <mix id="full" voice="1" music="0.12" sfx="0.45"/>
@@ -52,6 +52,14 @@
     <theme id="oizom-dark" bg="#0d1117" fg="#e6edf3" ink="#c9d1d9" line="#8b98a8" muted="#8b949e" dim="#3a414b" tile="#161b22" shade="#05080c" plate="#0d1117e6"
            focus="#2f9bff" spoken="#e6edf3" soft="#0c2d52" mark="#0c2d52" ok="#3fb950" oksoft="#12261a" bad="#ff6b5b" badsoft="#3a1d1a"
            green="#3fb950" accent="#2f9bff" good="#3fb950" pale="#1c2330" mid="#263040" deep="#3b4a60" lime="#0c2d52"/>
+    <!-- TaskManager house look (the app's own palette): warm paper, near-black ink, TaskManager indigo as the one focus,
+         indigo-tinted isometric props; tm-dark = the app's dark mode -->
+    <theme id="tm" bg="#f7f6f3" fg="#1f1d1a" ink="#1f1d1a" line="#6b6560" muted="#9a938c" dim="#cfcac2" tile="#ffffff" shade="#e3e0da" plate="#f7f6f3e6"
+           focus="#3f5fe0" spoken="#3f5fe0" soft="#e7ebfc" mark="#d5ddfb" ok="#25855a" oksoft="#e3f4ea" bad="#c93a32" badsoft="#fbe9e7"
+           green="#25855a" accent="#3f5fe0" good="#25855a" pale="#e7ebfc" mid="#c9d2f8" deep="#95a6ef" lime="#d5ddfb"/>
+    <theme id="tm-dark" bg="#151413" fg="#ece9e4" ink="#d9d5cf" line="#a39d96" muted="#a39d96" dim="#423e3a" tile="#1c1b19" shade="#0b0a09" plate="#151413e6"
+           focus="#7089f5" spoken="#7089f5" soft="#252c4a" mark="#2c3560" ok="#4cc38a" oksoft="#173026" bad="#ef6b62" badsoft="#3a1f1d"
+           green="#4cc38a" accent="#7089f5" good="#4cc38a" pale="#252320" mid="#2f2c29" deep="#423e3a" lime="#2c3560"/>
   </themes>
   <assets>
     <font family="Outfit" src="../_shared/fonts/Outfit-500.ttf" weight="500"/>
@@ -147,7 +155,7 @@
       <rect x="=-(%{size})/2" y="=-(%{size})/2 + 6" w="%{size}" h="%{size}" r="=(%{size})*0.24" fill="$shade"/>
       <rect x="=-(%{size})/2" y="=-(%{size})/2" w="%{size}" h="%{size}" r="=(%{size})*0.24" fill="$tile" stroke="$ink" sw="2.5"/>
       <rect x="=-(%{size})/2" y="=-(%{size})/2" w="%{size}" h="%{size}" r="=(%{size})*0.24" fill="none" stroke="$focus" sw="6" opacity="%{hl}"/>
-      <if test="%{src}"><if test="%{dark}"><image src="%{src}" x="=-(%{size})*0.32" y="=-(%{size})*0.32" w="=(%{size})*0.64" h="=(%{size})*0.64" fit="contain" filter.oizom-dark="invert(1)"/>
+      <if test="%{src}"><if test="%{dark}"><image src="%{src}" x="=-(%{size})*0.32" y="=-(%{size})*0.32" w="=(%{size})*0.64" h="=(%{size})*0.64" fit="contain" filter.oizom-dark="invert(1)" filter.tm-dark="invert(1)"/>
         <else><image src="%{src}" x="=-(%{size})*0.32" y="=-(%{size})*0.32" w="=(%{size})*0.64" h="=(%{size})*0.64" fit="contain"/></else></if></if>
       <if test="%{icon}"><group scale="=(%{size})/150"><i:icon name="%{icon}" size="82" color="%{color}" sw="2"/></group></if>
       <if test="%{glyph}"><text y="2" size="=(%{size})*0.42" weight="800" font="Outfit" align="center" fill="%{color}" text="%{glyph}"/></if>

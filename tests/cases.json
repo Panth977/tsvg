@@ -277,21 +277,36 @@
   },
   {
     "name": "report-flow",
-    "file": "templates/report.tsvg",
+    "file": "templates/report-scenes.tsvg",
     "t": 11,
     "layout": "landscape"
   },
   {
     "name": "report-flow-portrait",
-    "file": "templates/report.tsvg",
+    "file": "templates/report-scenes.tsvg",
     "t": 11,
     "layout": "portrait"
   },
   {
     "name": "report-diff",
-    "file": "templates/report.tsvg",
+    "file": "templates/report-scenes.tsvg",
     "t": 20,
     "layout": "landscape"
+  },
+  {
+    "name": "report-tech-flow",
+    "file": "templates/report.tsvg",
+    "t": 8.5,
+    "layout": "landscape"
+  },
+  {
+    "name": "report-tech-code-dark",
+    "file": "templates/report.tsvg",
+    "t": 17,
+    "layout": "landscape",
+    "opts": {
+      "theme": "tm-dark"
+    }
   },
   {
     "name": "explain-arch",

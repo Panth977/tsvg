@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+- `tsvg:tech` themes `tm` and `tm-dark`: the TaskManager palette (warm paper, near-black ink, indigo focus; the app's dark mode), next to `paper`, `oizom` and `oizom-dark`.
+- `tsvg new` now starts from a report in the codebase-explainer look (`tsvg:tech`, wide stage, theme `tm`, landscape only): how it works (tiles, wires, a packet) → the change (code with lit rows) → the result (a number) → in short (sentence + checked / still open), each picture appearing on the words that name it. The previous `tsvg:report` scene template is `--template report-scenes`.
+
 ## 0.12.2
 - Faster playback of screenshots with shadows: an opaque picture's shadow is drawn as the shadow of its rectangle (analytic blur) instead of blurring the whole picture every frame. Same pixels; screenshot frames paint 2.5–3× faster when the browser draws the canvas on the CPU.
 - Player: the canvas never has more than 1.5 pixels per layout unit (more when zoomed). A 1920×1080 video full-screen on a Retina screen paints 2880 instead of 3456 pixels across (about 30% fewer per frame) with no visible difference.

@@ -36,7 +36,7 @@ Skip the question only when the request already settles it: "explain how our log
 ## Workflow
 
 ```sh
-$TSVG new  out/my-video                  # report template on the tsvg:report library + a screenshot slot
+$TSVG new  out/my-video                  # report template: codebase-explainer look (tsvg:tech, theme tm); --template report-scenes = tsvg:report
 $TSVG styles                             # 62 hand-written style templates (product tour, code walkthrough, data story, whiteboard, tech explainer, codebase explainer…)
 $TSVG new  out/my-video --style <id>     # start from one of them
 #   edit out/my-video/my-video.tsvg
@@ -124,4 +124,4 @@ Common: `fill stroke sw opacity rot scale sx sy shadow="dx dy blur color" clip="
 People on claude.ai can't run the CLI or a server, so the video plays inside an artifact instead: the `tsvg-video` skill (`web-skill/`, built into `dist/tsvg-video.zip` by `npm run build`, uploaded in claude.ai → Settings → Capabilities → Skills) writes the document into a small HTML page that loads the player and the built-in libraries from `cdn.jsdelivr.net/npm/@dixitram/tsvg` (the only scripts an artifact may load; artifacts block every fetch). If a user asks for a video they can view on claude.ai, point them to that skill.
 
 ## Reference
-In the plugin root: `spec/index.html` (full spec), `libs/` (built-in libraries), `templates/report.tsvg` (library template; `report-classic.tsvg` is the hand-written one), `examples/demo/demo.tsvg` (every feature), `examples/features/`, `examples/styles/*.tsvg` (62 styles; `catalog.json` describes them). Read the closest style example before writing an unfamiliar kind of scene.
+In the plugin root: `spec/index.html` (full spec), `libs/` (built-in libraries), `templates/report.tsvg` (tsvg:tech report, theme `tm`; `report-scenes.tsvg` uses tsvg:report; `report-classic.tsvg` is the hand-written one), `examples/demo/demo.tsvg` (every feature), `examples/features/`, `examples/styles/*.tsvg` (62 styles; `catalog.json` describes them). Read the closest style example before writing an unfamiliar kind of scene.
