@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.1
+- `tsvg:icons`: 700 of the 2104 Lucide icons drew broken (pieces shifted off the icon: `cog`, `box`, `code`, `usb`, `trending-up`, `chevrons-right`, …). The generator joins each icon's paths into one; a later path that opened with a relative `m` then moved from the previous piece's end point instead of from the origin. `scripts/build-icons.mjs` now makes that first moveto absolute; every icon matches Lucide's own SVG in Chrome (0 of 2104 differ). New golden `icons-grid`.
+
 ## 0.13.0
 - `tsvg:tech` themes `tm` and `tm-dark`: the TaskManager palette (warm paper, near-black ink, indigo focus; the app's dark mode), next to `paper`, `oizom` and `oizom-dark`.
 - `tsvg new` now starts from a report in the codebase-explainer look (`tsvg:tech`, wide stage, theme `tm`, landscape only): how it works (tiles, wires, a packet) → the change (code with lit rows) → the result (a number) → in short (sentence + checked / still open), each picture appearing on the words that name it. The previous `tsvg:report` scene template is `--template report-scenes`.

@@ -7,7 +7,15 @@ const version = JSON.parse(readFileSync(dir + '/package.json', 'utf8')).version;
 const n = (v) => +(+v).toFixed(3);
 function toD(tag, a) {
   switch (tag) {
-    case 'path': return a.d;
+    case 'path': {
+      // Lucide's paths often open with a relative 'm'. Alone that is absolute (SVG: a path's first moveto),
+      // but once joined after another subpath it becomes relative to that one's end point and the piece shifts.
+      // Make it 'M'; numbers after the first pair were implicit relative linetos, so they become 'l'.
+      const m = a.d.match(/^\s*m\s*([-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?)[\s,]*([-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?)[\s,]*/i);
+      if (!m || a.d.trimStart()[0] === 'M') return a.d;
+      const rest = a.d.slice(m[0].length);
+      return `M${m[1]} ${m[2]}` + (/^[-+.\d]/.test(rest) ? 'l' : '') + rest;
+    }
     case 'circle': { const x = n(a.cx), y = n(a.cy), r = n(a.r); return `M${n(x - r)} ${y}a${r} ${r} 0 1 0 ${n(2 * r)} 0a${r} ${r} 0 1 0 ${n(-2 * r)} 0`; }
     case 'ellipse': { const x = n(a.cx), y = n(a.cy), rx = n(a.rx), ry = n(a.ry); return `M${n(x - rx)} ${y}a${rx} ${ry} 0 1 0 ${n(2 * rx)} 0a${rx} ${ry} 0 1 0 ${n(-2 * rx)} 0`; }
     case 'line': return `M${n(a.x1)} ${n(a.y1)}L${n(a.x2)} ${n(a.y2)}`;

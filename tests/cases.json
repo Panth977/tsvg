@@ -328,5 +328,12 @@
     "opts": {
       "theme": "light"
     }
+  },
+  {
+    "name": "icons-grid",
+    "file": "examples/libs/icons.tsvg",
+    "t": 1,
+    "layout": "landscape",
+    "width": 960
   }
 ]
