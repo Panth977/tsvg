@@ -1,7 +1,7 @@
 {
   "name": "tsvg",
   "version": "0.13.1",
-  "description": "TSVG \u2014 Timeseries Scalable Vector Graphics: a vector video format with real video controls, languages, audio mixes, themes and layouts.",
+  "description": "TSVG — Timeseries Scalable Vector Graphics: a vector video format with real video controls, languages, audio mixes, themes and layouts.",
   "license": "MIT",
   "bin": {
     "tsvg": "cli/tsvg.mjs"
@@ -16,7 +16,13 @@
     "README.md",
     "LICENSE",
     "libs",
-    "editor"
+    "editor",
+    "templates",
+    "deno.json",
+    "examples/styles",
+    "!examples/styles/voice",
+    "!examples/styles/thumbs",
+    "!examples/styles/catalog"
   ],
   "scripts": {
     "test": "node tests/unit.mjs && node cli/tsvg.mjs test",
