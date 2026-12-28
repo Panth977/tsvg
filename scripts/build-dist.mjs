@@ -1,6 +1,6 @@
 // dist/: the npm package (@dixitram/tsvg), served by jsdelivr so claude.ai artifacts can load it (they allow
 // scripts from cdn.jsdelivr.net/npm/ only, and no fetch at all).
-//   dist/tsvg.js       the three engine files as one classic script (window.TSVG, TSVGZip, TSVGPlayer) + autoplay
+//   dist/tsvg.js       the engine files as one classic script (window.TSVG, TSVGZip, TSVGPlayer) + autoplay
 //   dist/tsvg-libs.js  the built-in libraries (tsvg:report, tech, …) and their fonts/sounds, keyed by their jsr.io URL
 // publish: npm run build && npm publish ./dist --access public
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync } from 'node:fs';
@@ -28,7 +28,7 @@ const autoplay = `
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 `;
-const body = ['tsvg-core.js', 'tsvg-zip.js', 'tsvg-player.js'].map((f) => `// ── ${f} ──\n` + readFileSync(root + 'web/' + f, 'utf8')).join('\n');
+const body = ['tsvg-core.js', 'tsvg-zip.js', 'tsvg-web.js', 'tsvg-player.js'].map((f) => `// ── ${f} ──\n` + readFileSync(root + 'web/' + f, 'utf8')).join('\n');
 writeFileSync(root + 'dist/tsvg.js', head + body + autoplay);
 
 // libraries: .tsvgl as text, everything they load (fonts, sounds) as base64; the player turns those into blob: URLs
@@ -76,7 +76,7 @@ put('scripts/tsvg-core.js', rd('web/tsvg-core.js'));
 for (const u of Object.keys(files)) if (u.endsWith('.tsvgl')) put('scripts/libs/' + u.slice(base.length), files[u]);
 for (const f of ['story', 'scenes', 'formats']) put(`references/${f}.md`, rd(`skills/tech-explainer/references/${f}.md`));
 put('references/codebase-scenes.md', rd('skills/codebase-explainer/references/scenes.md'));
-put('references/tsvg.md', '# TSVG language\n\n' + rd('skills/tsvg/SKILL.md').split('## Document skeleton')[1].replace(/^/, '## Document skeleton'));
+put('references/tsvg.md', '# TSVG language\n\n' + rd('skills/tsvg/SKILL.md').split('## Document skeleton')[1].replace(/## Web mode[\s\S]*?(?=\n## )/, '').replace(/^/, '## Document skeleton'));
 const lib = (n) => execFileSync('node', [root + 'cli/tsvg.mjs', 'lib', n], { encoding: 'utf8' });
 put('references/libs.md', '# Built-in libraries (all bundled in tsvg-libs.js)\n\n' + ['tech', 'icons', 'report', 'explainer', 'charts', 'fx'].map((n) => '## tsvg:' + n + '\n\n```\n' + lib(n).trim() + '\n```\n').join('\n'));
 const safe = (x) => x.replace(/<\?xml[^>]*>\s*/, '').replace(/\s*<voices>[\s\S]*?<\/voices>/, '').replace(/src="images\/logos\/(\w)\w*\.png"/g, (m, c) => `glyph="${c.toUpperCase()}"`);

@@ -22,10 +22,11 @@
 //   tsvg test     [--update]                     golden frames (tests/cases.json)
 //   tsvg serve    [dir] [--port 4380]            static server for the spec + playground
 //   tsvg setup    [browser] [voice]              install the optional tools now (otherwise on first use, into ~/.cache/tsvg)
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, rmSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, readdirSync, statSync, rmSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve, relative, extname, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { Script } from 'node:vm';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -88,6 +89,7 @@ function referenced(doc) {
   for (const f of doc.fonts) add(f.src);
   for (const v of Object.values(doc.voices)) add(v.src);
   for (const a of doc.audio) add(a.src);
+  if (doc.web) for (const l of doc.web.modules) add(l.src);
   for (const say of doc.says) for (const [k, v] of Object.entries(say.raw)) if (k.startsWith('src.')) add(v);
   return [...s];
 }
@@ -98,7 +100,7 @@ const layoutOf = (doc) => { const id = flag('layout'); const L = id ? doc.layout
 const cmds = {
   async validate() {
     const src = await openSource(pos[0]);
-    const r = TSVG.validate(src.xml, { files: { has: src.has } });
+    const r = TSVG.validate(src.xml, { files: { has: src.has } }); scriptSyntax(r);
     for (const w of r.warnings) console.log('warn  ' + w);
     for (const e of r.errors) console.log('ERROR ' + e);
     if (r.stats) console.log(`${r.ok ? 'ok' : 'FAILED'} · ${r.stats.duration}s · ${r.stats.scenes} scenes · ${r.stats.variants} variants · ${r.errors.length} errors · ${r.warnings.length} warnings`);
@@ -276,17 +278,33 @@ async function loadOne(src) {
 
 // ───────── agent tools: check (compiler), preview (contact sheet), make (one step), new (templates) ─────────
 const loc = (file, m) => { const k = /^line (\d+) /.exec(m); return k ? `${file}:${k[1]}: ` + m.slice(k[0].length) : `${file}: ` + m; };
+// web mode: a syntax error in <script>, with its line (nothing runs)
+function scriptSyntax(r) {
+  const s = r.doc && r.doc.web && r.doc.web.script; if (!s) return;
+  try { new Script('(async function(){"use strict";' + s.code + '\n})', { filename: 'tsvg-script.js' }); }
+  catch (e) { const m = /^tsvg-script\.js:(\d+)/.exec(e.stack || ''); r.errors.push(`line ${s.line + (m ? Math.min(+m[1], s.code.split('\n').length) - 1 : 0)} <script>: ${e.message}`); r.ok = false; }
+}
 // static checks + a browser pass over every layout: text off the frame, text on top of text. Returns { errors, warnings }.
 async function runCheck(src, { fast = false, page } = {}) {
   const rel = relative(process.cwd(), src.path); const file = rel && !rel.startsWith('..') ? rel : src.path;
   if (src.flatErrors && src.flatErrors.length) return { errors: src.flatErrors.map((m) => loc(file, m)), warnings: [], doc: null };
-  const r = TSVG.validate(src.xml, { files: { has: src.has } });
+  const r = TSVG.validate(src.xml, { files: { has: src.has } }); scriptSyntax(r);
   const errors = r.errors.map((m) => loc(file, srcLine(src, m))), warnings = r.warnings.map((m) => loc(file, srcLine(src, m)));
   if (r.ok && !fast) {
     const own = !page; const br = own ? await browser(src) : { page };
     const doc = r.doc;
     const seen = new Set();
     for (const L of doc.layouts) for (const opts of (TSVG.combos(doc).length ? TSVG.combos(doc) : [{}]).slice(0, 4)) {
+      if (doc.web) { // the script: errors, and whether a frame is the same played and jumped to
+        const w = await br.page.evaluate(([o, l]) => window.webCheck(o, l), [opts, L.id]);
+        for (const [list, to] of [[w.errors, errors], [w.warnings, warnings]]) for (const m of list) if (!seen.has(m)) { seen.add(m); to.push(loc(file, srcLine(src, m)) + ` (${L.id}${opts.lang ? ' ' + opts.lang : ''})`); }
+        if (w.errors.length) continue;
+        if (L === doc.layouts[0]) { // its sound: errors, silence, too loud
+          const say = (to, m) => { if (!seen.has(m)) { seen.add(m); to.push(loc(file, srcLine(src, m)) + ` (${JSON.stringify(opts)})`); } }; const at = `line ${doc.web.script ? doc.web.script.line : 1} <script>: `;
+          try { const s = await br.page.evaluate(async ([o, l]) => { const s = await window.sound(o, l); window.soundDone(); return s; }, [opts, L.id]); if (s && s.peak === 0) say(warnings, at + 'sound(ac) is silent: connect it to ac.destination'); else if (s && s.peak > 1.001) say(warnings, at + 'the sound is' + tooLoud(s.peak).slice(2)); }
+          catch (e) { say(errors, pageError(e)); }
+        }
+      }
       const times = []; for (const sc of TSVG.forOptions(doc, Object.assign(TSVG.defaults(doc), opts)).scenes) times.push(sc.start + sc.dur * 0.5, sc.start + sc.dur * 0.9);
       const res = await br.page.evaluate(([t, o, l]) => window.bounds(t, o, l), [times, opts, L.id]);
       for (const b of res) {
@@ -376,13 +394,17 @@ function previewHtml(xml, doc, { pkg }) {
   const env = TSVG.makeEnv(doc, TSVG.defaults(doc), doc.layouts[0], 0);
   let title = 'TSVG video'; try { title = String(TSVG.value(doc.title, env, doc) || title); } catch {}
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const engine = pkg
-    ? '<script>' + ['tsvg-core.js', 'tsvg-zip.js', 'tsvg-player.js'].map((f) => readFileSync(join(ROOT, 'web', f), 'utf8')).join('\n').replace(/<\/script/gi, '<\\/script') + '</script>'
+  // web mode: this page plays one known document, its author's own, so it may run its script; the engine always comes
+  // with it, because released engines may not know web mode
+  const engine = pkg || doc.web
+    ? '<script>' + ['tsvg-core.js', 'tsvg-zip.js', ...(doc.web ? ['tsvg-web.js'] : []), 'tsvg-player.js'].map((f) => readFileSync(join(ROOT, 'web', f), 'utf8')).join('\n').replace(/<\/script/gi, '<\\/script') + '</script>'
     // newest 0.x engine, so fixes released after this pack was made still reach it; the engine it was made
     // with if that one doesn't load
     : `<script src="https://esm.sh/jsr/@panth977/tsvg@${version.split('.')[0]}/dist/tsvg.js?raw"></script>\n`
       + `<script>window.TSVGPlayer || document.write('<script src="https://esm.sh/jsr/@panth977/tsvg@${version}/dist/tsvg.js?raw"><\\/script>');</script>`;
-  return readFileSync(join(ROOT, 'web/preview.html'), 'utf8')
+  let html = readFileSync(join(ROOT, 'web/preview.html'), 'utf8');
+  if (doc.web) html = html.replace('{ base: location.href }', '{ base: location.href, web: true }');
+  return html
     .replace('__VERSION__', version).replace('__TITLE__', () => esc(title))
     .replace('<!--TSVG_ENGINE-->', () => engine)
     .replace('<!--TSVG_PACKAGE-->', () => (pkg ? `<script type="application/octet-stream" id="tsvg-pkg">${Buffer.from(pkg).toString('base64')}</script>` : ''))
@@ -512,27 +534,31 @@ async function vocaSpeak(jobs) {
   await b.close(); return out;
 }
 async function browser(src) {
+  // a web mode script runs in the page: it may read the document's own folder, nothing else on this computer
+  let scripted = false; try { scripted = !!src && !!TSVG.parse(src.xml).web; } catch {}
+  const args = scripted ? ['--enable-unsafe-swiftshader'] : []; // 3D also on machines without a graphics card
   let chromium; try { ({ chromium } = await deps.playwright()); } catch (e) { die(e.message); }
   const exe = process.env.TSVG_CHROME;
-  const b = await chromium.launch(exe ? { executablePath: exe } : { channel: 'chrome' }).catch((e) => die('cannot start Chrome (' + e.message.split('\n')[0] + '); set TSVG_CHROME'));
+  const b = await chromium.launch(exe ? { executablePath: exe, args } : { channel: 'chrome', args }).catch((e) => die('cannot start Chrome (' + e.message.split('\n')[0] + '); set TSVG_CHROME'));
   const page = await b.newPage();
   await page.route('http://tsvg.local/**', async (route) => {
     const p = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
+    if (scripted && (p.startsWith('__file/') || p.split(/[\\/]/).includes('..'))) return route.fulfill({ status: 403, body: 'not allowed' });
     if (p === '__harness.html') return route.fulfill({ contentType: 'text/html', body: HARNESS });
     if (p.startsWith('__web/')) return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(ROOT, 'web', p.slice(6))) });
     if (p.startsWith('__file/')) { const f = resolve(p.slice(7)); return existsSync(f) ? route.fulfill({ body: readFileSync(f) }) : route.fulfill({ status: 404 }); }
     const data = src && src.get(p); if (!data) return route.fulfill({ status: 404, body: 'not found' });
-    route.fulfill({ body: data });
+    route.fulfill(/\.m?js$/.test(p) ? { body: data, contentType: 'text/javascript' } : { body: data }); // modules need a JavaScript type
   });
   await page.goto('http://tsvg.local/__harness.html');
   if (src) { const err = await page.evaluate((x) => window.setup(x), src.xml); if (err) die(err); }
   return { b, page };
 }
 const HARNESS = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000">
-<script src="/__web/tsvg-core.js"></script><script src="/__web/tsvg-zip.js"></script><script>
-let doc, images = {}; const cv = document.createElement('canvas'); document.body.appendChild(cv);
+<script src="/__web/tsvg-core.js"></script><script src="/__web/tsvg-zip.js"></script><script src="/__web/tsvg-web.js"></script><script>
+let doc, web = null, images = {}; const cv = document.createElement('canvas'); document.body.appendChild(cv);
 window.setup = async (xml) => {
-  try { doc = TSVG.parse(xml); } catch (e) { return e.message; }
+  try { doc = TSVG.parse(xml); if (doc.web) web = await TSVGWeb.load(doc, { url: (p) => '/' + p }); } catch (e) { return e.message; }
   await Promise.all(doc.fonts.map(async (f) => { const ff = new FontFace(f.family, 'url(/' + f.src + ')', { weight: f.weight, style: f.style }); await ff.load(); document.fonts.add(ff); }));
   await Promise.all(Object.entries(doc.assets).filter(([, a]) => a.type === 'image').map(([id, a]) => new Promise((ok) => { const im = new Image(); im.onload = im.onerror = ok; im.src = '/' + a.src; images[id] = images[a.src] = im; })));
   await Promise.all(Object.entries(doc.assets).filter(([, a]) => a.type === 'video').map(async ([id, a]) => {
@@ -548,13 +574,22 @@ window.setup = async (xml) => {
 // <video>: a dry render collects the clip times a frame needs; seek every clip there, then draw for real
 const vids = [];
 async function prep(t, o, L) {
+  if (web) await web.prepare(doc, o, L); // textures and models
   if (!vids.length) return;
   for (const v of vids) v.want = null;
   const sc = document.createElement('canvas'); sc.width = 8; sc.height = 8;
-  try { TSVG.renderFrame(sc.getContext('2d'), doc, t, o, L, images); } catch (e) {}
+  try { TSVG.renderFrame(sc.getContext('2d'), doc, t, o, L, images, web); } catch (e) {}
   await Promise.all(vids.filter((v) => v.fresh).map((v) => { v.fresh = false; return new Promise((ok) => { v.el.onloadeddata = ok; v.el.onerror = ok; v.el.load(); setTimeout(ok, 8000); }); }));
   await Promise.all(vids.filter((v) => v.want != null && Math.abs(v.el.currentTime - v.want) > 0.001).map((v) => new Promise((ok) => { v.el.onseeked = ok; v.el.currentTime = v.want; setTimeout(ok, 4000); })));
 }
+// web mode: the script's sound for one option set as a WAV file, taken over in pieces (a long video is many MB)
+let wavBlob = null;
+window.sound = async (opts, layoutId) => {
+  const L = doc.layouts.find((l) => l.id === layoutId) || doc.layouts[0]; const o = Object.assign(TSVG.defaults(doc), opts); await web.prepare(doc, o, L); web.frame(TSVG.forOptions(doc, o), 0, o, L);
+  const s = await web.sound(); wavBlob = s && s.blob; return s && { size: s.blob.size, peak: s.peak };
+};
+window.soundPart = (at, n) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.readAsDataURL(wavBlob.slice(at, at + n)); });
+window.soundDone = () => { wavBlob = null; web.reset(); };
 window.meta = () => ({ duration: doc.duration, layouts: doc.layouts, defaults: TSVG.defaults(doc), plan: null });
 window.frame = async (t, opts, layoutId, width, type, q, cc) => {
   const L = doc.layouts.find((l) => l.id === layoutId) || doc.layouts[0];
@@ -562,9 +597,10 @@ window.frame = async (t, opts, layoutId, width, type, q, cc) => {
   const o = Object.assign(TSVG.defaults(doc), opts); await prep(t, o, L);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const ctx = cv.getContext('2d'); ctx.setTransform(w / L.w, 0, 0, w / L.w, 0, 0);
-  TSVG.renderFrame(ctx, doc, t, o, L, images);
+  TSVG.renderFrame(ctx, doc, t, o, L, images, web);
   if (cc) burnCaption(ctx, t, o, L);
-  return cv.toDataURL(type || 'image/png', q || 0.92);
+  try { return cv.toDataURL(type || 'image/png', q || 0.92); }
+  catch (e) { throw new Error(e.name === 'SecurityError' ? 'this frame has a picture from another site that does not allow it (CORS), so it cannot be saved. Put the file next to the document' : e.message); }
 };
 // captions burned into exported video (--captions): same look as the web player
 function burnCaption(ctx, t, o, L) {
@@ -578,8 +614,9 @@ function burnCaption(ctx, t, o, L) {
   ctx.restore();
 }
 // layout check: every text drawn at the sample times, as boxes in layout units → off-frame and overlapping text
-window.bounds = (times, opts, layoutId) => {
+window.bounds = async (times, opts, layoutId) => {
   const L = doc.layouts.find((l) => l.id === layoutId) || doc.layouts[0];
+  if (web) await web.prepare(doc, Object.assign(TSVG.defaults(doc), opts), L);
   const k = 0.5, w = Math.round(L.w * k), h = Math.round(L.h * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d');
   const proto = CanvasRenderingContext2D.prototype; const orig = proto.fillText; let boxes = [];
@@ -596,7 +633,7 @@ window.bounds = (times, opts, layoutId) => {
   try {
     for (const t of times) {
       boxes = []; ctx.setTransform(k, 0, 0, k, 0, 0);
-      try { TSVG.renderFrame(ctx, doc, t, Object.assign(TSVG.defaults(doc), opts), L, images); } catch (e) { out.push({ t, error: e.message }); continue; }
+      try { TSVG.renderFrame(ctx, doc, t, Object.assign(TSVG.defaults(doc), opts), L, images, web); } catch (e) { out.push({ t, error: e.message }); continue; }
       const m = 6;
       for (const b of boxes) {
         const off = [b.x0 < -m && 'left', b.x1 > L.w + m && 'right', b.y0 < -m && 'top', b.y1 > L.h + m && 'bottom'].filter(Boolean);
@@ -614,6 +651,32 @@ window.bounds = (times, opts, layoutId) => {
   } finally { proto.fillText = orig; }
   return out;
 };
+// web mode: run the script over the whole video in order, then again from a fresh start in a mixed-up order. The values
+// it gives must be the same, or a jump (and an export) would not look like playing. Also: does anything move by itself?
+window.webCheck = async (opts, layoutId) => {
+  const L = doc.layouts.find((l) => l.id === layoutId) || doc.layouts[0]; const o = Object.assign(TSVG.defaults(doc), opts); const V = TSVG.forOptions(doc, o);
+  const errors = [], warnings = []; const own = console.warn; const at = 'line ' + (doc.web.script ? doc.web.script.line : 1) + ' <script>: ';
+  console.warn = (...a) => { const m = at + 'a library says: ' + a.map(String).join(' '); if (!warnings.includes(m)) warnings.push(m); };
+  const snap = (values) => { const s = {}; for (const [id, v] of values) for (const k in v) s[JSON.stringify([id, k])] = v[k]; return s; };
+  // canvases: a small copy of what the script drew, read back right after seek(t)
+  const sc = document.createElement('canvas'); sc.width = 48; sc.height = 27; const sx = sc.getContext('2d', { willReadFrequently: true }); const drawn = new Set(), used = new Set();
+  const pics = (values) => { const out = {}; for (const [id, c] of values.canvases || []) { used.add(id); sx.clearRect(0, 0, 48, 27); sx.drawImage(c, 0, 0, 48, 27); const d = sx.getImageData(0, 0, 48, 27).data; for (let i = 3; i < d.length; i += 4) if (d[i]) { drawn.add(id); break; } out[id] = d; } return out; };
+  const picDiff = (a, b) => { for (const id in a) for (let i = 0; i < a[id].length; i++) if (!b[id] || Math.abs(a[id][i] - b[id][i]) > 12) return id; return null; };
+  const diff = (a, b) => { for (const k of new Set(Object.keys(a).concat(Object.keys(b)))) { const [id, p] = JSON.parse(k); const val = (s) => (k in s ? s[k] : web.base(id, p)); const x = val(a), y = val(b); if (typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) > 0.01 : String(x) !== String(y)) return ['shape("' + id + '").' + p, x, y]; } return null; };
+  try {
+    web.reset(); await web.prepare(doc, o, L); web.frame(V, 0, o, L);
+    const N = web.values.canvases.size ? 30 : 120, times = Array.from({ length: N + 1 }, (_, i) => (V.duration * i) / N); // 3D takes longer
+    const shots = []; const played = times.map((t) => { const v = web.frame(V, t, o, L); shots.push(pics(v)); return snap(v); });
+    for (const id of used) if (!drawn.has(id)) warnings.push(at + 'nothing was ever drawn on <canvas id="' + id + '">: draw in seek(t)');
+    const t1 = V.duration * 0.37; const before = snap(web.frame(V, t1, o, L)); await new Promise((r) => setTimeout(r, 120)); const moved = diff(before, snap(web.values));
+    if (moved) warnings.push(at + moved[0] + ' changes by itself, without seek(t): pause the animation (GSAP: gsap.timeline({ paused: true })) and move it only in seek(t)');
+    web.reset(); await web.prepare(doc, o, L);
+    for (let i = 0; i <= N; i++) { const k = (i * 47 + 60) % (N + 1); const v = web.frame(V, times[k], o, L); const pic = picDiff(shots[k], pics(v)); const d = diff(played[k], snap(v));
+      if (pic) { warnings.push(at + 'the picture on <canvas id="' + pic + '"> is different when you jump to ' + times[k].toFixed(2) + 's than when it plays: seek(t) must set everything from t alone'); break; }
+      if (d) { warnings.push(at + d[0] + ' is different when you jump to ' + times[k].toFixed(2) + 's (' + d[2] + ') than when it plays (' + d[1] + '): seek(t) must set everything from t alone'); break; } }
+  } catch (e) { errors.push(e.message); }
+  web.reset(); console.warn = own; return { errors, warnings };
+};
 // contact sheet: one tile per scene (a late frame, after build-ins) with a label, for one layout
 window.sheet = async (opts, layoutId, tileW, at) => {
   const L = doc.layouts.find((l) => l.id === layoutId) || doc.layouts[0];
@@ -627,7 +690,7 @@ window.sheet = async (opts, layoutId, tileW, at) => {
   for (const [i, sc] of V.scenes.entries()) {
     const t = sc.start + sc.dur * (at || 0.7), cx = pad + (i % cols) * (tw + pad), cy = 40 + pad + Math.floor(i / cols) * (th + lab + pad);
     x.save(); x.translate(cx, cy); x.beginPath(); x.rect(0, 0, tw, th); x.clip(); x.setTransform(tw / L.w, 0, 0, tw / L.w, cx, cy);
-    await prep(t, o, L); try { TSVG.renderFrame(x, doc, t, o, L, images); } catch (e) { x.setTransform(1, 0, 0, 1, cx, cy); x.fillStyle = '#f55'; x.font = '13px monospace'; x.fillText(e.message.slice(0, 80), 6, 20); }
+    await prep(t, o, L); try { TSVG.renderFrame(x, doc, t, o, L, images, web); } catch (e) { x.setTransform(1, 0, 0, 1, cx, cy); x.fillStyle = '#f55'; x.font = '13px monospace'; x.fillText(e.message.slice(0, 80), 6, 20); }
     x.restore();
     const ch = V.chapters.filter((q) => q.t <= sc.start + 1e-6).pop();
     x.fillStyle = '#fff'; x.font = '600 15px system-ui'; x.fillText((i + 1) + ' · ' + sc.id + ' · ' + Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + (ch ? ' · ' + String(TSVG.value(ch.label, env, doc)) : ''), cx, cy + th + 18);
@@ -662,6 +725,16 @@ async function render() {
   console.log(out);
 }
 
+// a mono clip plays at full level on both sides, as in the player (ffmpeg's own mono to stereo makes it 3 dB quieter)
+const isMono = (f) => /Audio:.*\b(?:mono|1 channels)\b/.test(spawnSync('ffmpeg', ['-hide_banner', '-i', f], { encoding: 'utf8' }).stderr || '');
+const pageError = (e) => e.message.split('\n')[0].replace(/^page\.evaluate: Error: /, '');
+const tooLoud = (peak) => (peak > 1.001 ? ` · too loud: it goes to ${peak.toFixed(2)}, everything over 1 is cut off (turn it down)` : '');
+async function scriptSound(page, opts, layout, out) {
+  const s = await page.evaluate(([o, l]) => window.sound(o, l), [opts, layout]); if (!s) return null;
+  writeFileSync(out, ''); const N = 6 * 1024 * 1024;
+  for (let at = 0; at < s.size; at += N) appendFileSync(out, Buffer.from(await page.evaluate(([a, n]) => window.soundPart(a, n), [at, N]), 'base64'));
+  await page.evaluate(() => window.soundDone()); return s;
+}
 // ───────── export: frames from Chrome → ffmpeg, audio mixed from the plan ─────────
 async function exportMp4() {
   const src = await openSource(pos[0]); const doc0 = TSVG.parse(src.xml);
@@ -672,6 +745,9 @@ async function exportMp4() {
   const n = Math.ceil(doc.duration * fps); const video = join(tmp, 'video.mp4');
   console.log(`export: ${n} frames · ${width}×${height} @ ${fps} fps · ${JSON.stringify(opts)} · ${L.id}`);
   const { b, page } = await browser(src);
+  // web mode: the script's sound first, so a mistake in it shows before the long part
+  const madeBy = doc.web ? await scriptSound(page, opts, L.id, join(tmp, 'script.wav')).catch(async (e) => { await b.close(); rmSync(tmp, { recursive: true, force: true }); die('sound: ' + pageError(e)); }) : null;
+  if (madeBy) console.log(`  sound from the script: ${(madeBy.size / 1048576).toFixed(1)} MB` + tooLoud(madeBy.peak));
   const enc = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-vf', `scale=${width}:${height}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'medium', '-crf', '18', '-movflags', '+faststart', video], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, no) => enc.on('close', (c) => (c === 0 ? ok() : no(new Error('ffmpeg exit ' + c)))));
   const t0 = Date.now();
@@ -692,8 +768,10 @@ async function exportMp4() {
     const k = inputs.filter((x) => x === '-i').length; const ms = Math.round(c.start * 1000);
     // ducking (mix duck=…): the music bus dips under every spoken line
     const duck = plan.mix.duck != null && plan.mix.duck < 1 && c.bus === 'music' ? TSVG.sayLines(doc, opts).filter((l) => l.clip).map((l) => `,volume=${(+plan.mix.duck).toFixed(3)}:enable='between(t,${Math.max(0, l.start - 0.1).toFixed(2)},${(l.start + l.dur + 0.15).toFixed(2)})'`).join('') : '';
-    chains.push(`[${k}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${doc.duration - c.start},adelay=${ms}:all=1,volume=${gain.toFixed(3)}${duck}[a${k}]`);
+    chains.push(`[${k}:a]${isMono(f) ? 'pan=stereo|c0=c0|c1=c0,' : ''}aresample=48000,aformat=channel_layouts=stereo,atrim=0:${doc.duration - c.start},adelay=${ms}:all=1,volume=${gain.toFixed(3)}${duck}[a${k}]`);
   });
+  const own = plan.mix.script == null ? 1 : plan.mix.script; // <mix script="0.5">, as in the player
+  if (madeBy && own > 0) { inputs.push('-i', join(tmp, 'script.wav')); const k = inputs.filter((x) => x === '-i').length; chains.push(`[${k}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${doc.duration},volume=${(+own).toFixed(3)}[a${k}]`); }
   if (chains.length) {
     const labels = chains.map((c) => c.slice(c.lastIndexOf('['))).join('');
     const graph = chains.join(';') + `;${labels}amix=inputs=${chains.length}:normalize=0:duration=longest,atrim=0:${doc.duration},apad=whole_dur=${doc.duration}[out]`;
